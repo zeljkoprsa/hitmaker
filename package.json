@@ -28,6 +28,7 @@
   "scripts": {
     "dev": "craco start",
     "start": "PORT=3000 craco start",
+    "start:auth": "PORT=3001 REACT_APP_BYPASS_AUTH=false craco start",
     "start:network": "HOST=0.0.0.0 craco start",
     "build": "craco build",
     "test": "craco test",

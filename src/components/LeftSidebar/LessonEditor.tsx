@@ -30,6 +30,9 @@ interface LessonEditorProps {
   /** Fired with the saved lesson's id (spec #9: distill links the intake
    *  item to the lesson it became). Not fired on delete. */
   onSaved?: (lessonId: string) => void;
+  /** Parse notes from an import/auto-distill (spec #8/#10), shown above the
+   *  draft so degraded lines are visible during review. */
+  notices?: string[];
   onCancel: () => void;
 }
 
@@ -440,11 +443,29 @@ const sanitizeBlock = ({ sectionId, ...block }: EditorBlock): SessionBlock => {
   return block.type === 'break' ? { ...rest, content: undefined } : rest;
 };
 
+const NoticeList = styled.ul`
+  margin: 0 0 12px;
+  padding: 10px 12px 10px 26px;
+  background: rgba(246, 65, 5, 0.06);
+  border: 1px solid rgba(246, 65, 5, 0.2);
+  border-radius: ${({ theme }) => theme.borders.radius.md};
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  li {
+    font-size: ${({ theme }) => theme.typography.fontSizes.xs};
+    color: rgba(255, 255, 255, 0.6);
+    line-height: 1.5;
+  }
+`;
+
 const LessonEditor: React.FC<LessonEditorProps> = ({
   lesson,
   draft,
   onSave,
   onSaved,
+  notices,
   onCancel,
 }) => {
   const { createLesson, updateLesson, deleteLesson } = useLessonsStore();
@@ -550,6 +571,13 @@ const LessonEditor: React.FC<LessonEditorProps> = ({
 
   return (
     <>
+      {notices && notices.length > 0 && (
+        <NoticeList>
+          {notices.map((n, i) => (
+            <li key={i}>{n}</li>
+          ))}
+        </NoticeList>
+      )}
       <HeaderRow>
         <NumberBadgeInput
           value={lessonNumber}
