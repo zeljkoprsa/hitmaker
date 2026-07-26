@@ -9,20 +9,23 @@
  * Auth: the platform verifies the JWT signature; we additionally require a
  * real signed-in user (anonymous/anon-key calls are rejected) so the
  * GEMINI_API_KEY quota can't be burned through the public anon key.
+ *
+ * API surface: /v1beta/interactions with typed input items. The older
+ * `:generateContent` + `contents/parts/file_data` shape no longer ingests
+ * YouTube links — it fetches them as generic files and rejects the HTML
+ * ("Unsupported MIME type: text/html"). Video must be passed as
+ * {type:'video', uri}.
  */
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-/** Tried in order; a 404 ("no longer available to new users" / unknown
- *  model) falls through to the next. Google retires model ids faster than
- *  this app ships, and 2.5-flash was already blocked for new API keys on
- *  first use — the chain means that class of breakage degrades to one extra
- *  request instead of a dead feature. Any non-404 error stops the chain so
- *  we never retry a quota or permission failure. */
-const GEMINI_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-2.5-flash'];
+const INTERACTIONS_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 
-const geminiUrl = (model: string): string =>
-  `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+/** Tried in order; a 404 (retired model / "no longer available to new
+ *  users", which 2.5-flash returned for a fresh API key) falls through to
+ *  the next. Any other error stops the chain so a quota or permission
+ *  failure is never retried. */
+const GEMINI_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash'];
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -30,23 +33,31 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-/** Same URL shapes the intake inbox accepts (intakeStore.parseYouTubeUrl). */
-const isYouTubeUrl = (raw: string): boolean => {
+/** Video id from the URL shapes the intake inbox accepts
+ *  (mirrors intakeStore.parseYouTubeUrl). */
+const youTubeVideoId = (raw: string): string | null => {
   try {
     const u = new URL(raw);
     const host = u.hostname.replace(/^www\.|^m\./, '');
-    if (host === 'youtu.be') return u.pathname.length > 1;
+    if (host === 'youtu.be') return u.pathname.slice(1).split('/')[0] || null;
     if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
-      return (
-        (u.pathname === '/watch' && !!u.searchParams.get('v')) ||
-        /^\/(shorts|embed|live)\/[\w-]+/.test(u.pathname)
-      );
+      if (u.pathname === '/watch') return u.searchParams.get('v');
+      const path = u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]+)/);
+      if (path) return path[1];
     }
-    return false;
+    return null;
   } catch {
-    return false;
+    return null;
   }
 };
+
+/** Gemini only recognises the bare `youtube.com/watch?v=ID` form. Share
+ *  links (`youtu.be/ID?si=…`) and playlist URLs (`&list=…&index=…`) fall
+ *  through to its generic HTTPS fetcher, which downloads the YouTube *page*
+ *  and fails with "Unsupported MIME type: text/html". Captured URLs are
+ *  usually one of those, so canonicalise before sending. */
+const canonicalYouTubeUrl = (videoId: string): string =>
+  `https://www.youtube.com/watch?v=${videoId}`;
 
 /** The spec #8 notation, taught to the model. Kept in sync with
  *  docs/lesson-markdown-notation.md — the client parses the output with
@@ -79,6 +90,34 @@ Structure: preserve the video's own organization and order — your sections sho
 const STYLE_RESHAPED = `
 Structure: reshape the material into a practice arc regardless of the video's own order — warm-up first, then technique exercises in increasing difficulty, then a short application/groove section.`;
 
+/** Collect typed text blocks from an interactions response. The raw JSON
+ *  path isn't publicly documented (the SDKs expose `output_text`), and
+ *  reasoning models interleave thought blocks, so: gather every text block,
+ *  then prefer the last one that actually looks like the requested markdown.
+ *  Falls back to the legacy candidates/parts shape. */
+const extractText = (data: unknown): string => {
+  const direct = (data as { output_text?: unknown })?.output_text;
+  if (typeof direct === 'string' && direct.trim()) return direct.trim();
+
+  const blocks: string[] = [];
+  const visit = (node: unknown, depth: number): void => {
+    if (node == null || depth > 10) return;
+    if (Array.isArray(node)) {
+      for (const child of node) visit(child, depth + 1);
+      return;
+    }
+    if (typeof node !== 'object') return;
+    const obj = node as Record<string, unknown>;
+    if (typeof obj.text === 'string' && obj.text.trim()) blocks.push(obj.text.trim());
+    for (const value of Object.values(obj)) visit(value, depth + 1);
+  };
+  visit(data, 0);
+
+  if (blocks.length === 0) return '';
+  const markdownish = blocks.filter(b => /^#{1,3} /m.test(b));
+  return (markdownish.length > 0 ? markdownish[markdownish.length - 1] : blocks.join('\n')).trim();
+};
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS });
@@ -106,42 +145,64 @@ Deno.serve(async (req: Request) => {
   } catch {
     return json({ error: 'Invalid JSON body.' }, 400);
   }
-  const url = body.url?.trim() ?? '';
-  if (!isYouTubeUrl(url)) {
+  const videoId = youTubeVideoId(body.url?.trim() ?? '');
+  if (!videoId) {
     return json({ error: 'Auto-distill needs a public YouTube URL.' }, 400);
   }
+  const url = canonicalYouTubeUrl(videoId);
 
   const apiKey = Deno.env.get('GEMINI_API_KEY');
   if (!apiKey) {
     return json({ error: 'GEMINI_API_KEY is not configured.' }, 500);
   }
 
-  const prompt =
-    NOTATION_CORE + (body.style === 'reshaped' ? STYLE_RESHAPED : STYLE_FAITHFUL);
+  const prompt = NOTATION_CORE + (body.style === 'reshaped' ? STYLE_RESHAPED : STYLE_FAITHFUL);
 
-  const payload = JSON.stringify({
-    contents: [
+  /** Current API: typed input items on /v1beta/interactions. */
+  const callInteractions = (model: string): Promise<Response> =>
+    fetch(INTERACTIONS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        model,
+        input: [
+          { type: 'text', text: prompt },
+          { type: 'video', uri: url },
+        ],
+      }),
+    });
+
+  /** Legacy API: contents/parts with file_data, still documented for
+   *  YouTube. Kept as a hedge — the two surfaces are in flux and this
+   *  costs one extra request only when the first shape is rejected. */
+  const callGenerateContent = (model: string): Promise<Response> =>
+    fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
-        parts: [{ file_data: { file_uri: url } }, { text: prompt }],
-      },
-    ],
-  });
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }, { file_data: { file_uri: url } }] }],
+        }),
+      }
+    );
 
   let geminiRes!: Response;
-  for (const model of GEMINI_MODELS) {
-    geminiRes = await fetch(`${geminiUrl(model)}?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: payload,
-    });
-    if (geminiRes.ok) {
-      console.log('Gemini model used:', model);
-      break;
+  let usedModel = '';
+  outer: for (const shape of [callInteractions, callGenerateContent]) {
+    for (const model of GEMINI_MODELS) {
+      usedModel = model;
+      geminiRes = await shape(model);
+      if (geminiRes.ok) {
+        console.log('Gemini ok:', model, shape === callInteractions ? 'interactions' : 'legacy');
+        break outer;
+      }
+      // 404 = retired model: try the next model on the same shape.
+      // 400 = shape rejected: stop the model loop and try the other shape.
+      if (geminiRes.status === 400) break;
+      if (geminiRes.status !== 404) break outer;
+      console.warn('Gemini model unavailable:', model);
     }
-    // Only a missing/retired model is worth retrying; anything else (quota,
-    // permission, bad video) would fail identically on the next model.
-    if (geminiRes.status !== 404) break;
-    console.warn('Gemini model unavailable, falling through:', model);
   }
 
   if (!geminiRes.ok) {
@@ -151,12 +212,11 @@ Deno.serve(async (req: Request) => {
     const raw = (await geminiRes.text()).replaceAll(apiKey, '***');
     let reason = raw.slice(0, 300);
     try {
-      const parsed = JSON.parse(raw);
-      reason = parsed?.error?.message ?? reason;
+      reason = JSON.parse(raw)?.error?.message ?? reason;
     } catch {
       // non-JSON error body — keep the raw prefix
     }
-    console.error('Gemini error', geminiRes.status, reason);
+    console.error('Gemini error', geminiRes.status, usedModel, reason);
     const friendly =
       geminiRes.status === 429
         ? `Gemini quota exhausted — try again later. (${reason})`
@@ -165,18 +225,17 @@ Deno.serve(async (req: Request) => {
   }
 
   const data = await geminiRes.json();
-  const markdown: string | undefined =
-    data?.candidates?.[0]?.content?.parts
-      ?.map((p: { text?: string }) => p.text ?? '')
-      .join('')
-      .trim() || undefined;
+  const markdown = extractText(data);
 
   if (!markdown) {
-    console.error('Gemini empty response', JSON.stringify(data).slice(0, 500));
-    return json({ error: 'Gemini returned no usable text for this video.' }, 502);
+    // Report the actual response shape rather than a dead end, so an
+    // unexpected schema is diagnosable from the toast in one go.
+    const shape = JSON.stringify(data).slice(0, 300);
+    console.error('Gemini: no text found in response', shape);
+    return json({ error: `Gemini returned no readable text. Response shape: ${shape}` }, 502);
   }
 
-  // Models love fencing markdown despite instructions; strip one outer fence.
+  // Models fence markdown despite instructions; strip one outer fence.
   const unfenced = markdown.replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```\s*$/m, '$1');
 
   return json({ markdown: unfenced });
