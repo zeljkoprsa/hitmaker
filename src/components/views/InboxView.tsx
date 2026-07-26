@@ -1,11 +1,15 @@
 import styled from '@emotion/styled';
 import React, { useState } from 'react';
 
+import { useAuth } from '../../context/AuthContext';
 import { useIntake } from '../../context/IntakeContext';
 import { useLessons } from '../../context/LessonContext';
 import { LessonDraft, useLessonsStore } from '../../context/LessonsContext';
+import { useToast } from '../../context/ToastContext';
 import { IntakeItem, IntakeStatus } from '../../core/types/IntakeTypes';
+import { buildCopyPrompt, sourceBlock } from '../../core/utils/distillPrompt';
 import { detectSource, isCapturableUrl, visibleItems } from '../../core/utils/intakeStore';
+import { autoDistill } from '../../utils/autoDistill';
 import LessonEditor from '../LeftSidebar/LessonEditor';
 import { PencilIcon, XIcon } from '../Sidebar/icons';
 import StageView from '../StageView';
@@ -205,9 +209,14 @@ const DistillBtn = styled.button`
     background-color 150ms ease,
     color 150ms ease;
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: ${({ theme }) => theme.colors.metronome.accent};
     color: white;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
   }
 `;
 
@@ -265,25 +274,20 @@ const EMPTY_COPY: Record<IntakeStatus, string> = {
   discarded: 'Nothing discarded. Discarded items land here and can be restored.',
 };
 
-/** Distill: a draft lesson pre-seeded with the source link + note as a
- *  first teach block. The editor and save path are #7/#8 machinery. */
+/** Manual distill: a draft pre-seeded with just the source block. The
+ *  editor and save path are #7/#8 machinery. */
 const distillDraft = (item: IntakeItem): LessonDraft => ({
   name: item.title ?? '',
   sections: [],
-  blocks: [
-    {
-      id: crypto.randomUUID(),
-      label: 'Source',
-      type: 'teach',
-      durationMinutes: 1,
-      content: {
-        eyebrow: 'source',
-        items: [{ text: item.title ?? item.url, note: item.url }],
-        ...(item.note ? { prose: item.note } : {}),
-      },
-    },
-  ],
+  blocks: [sourceBlock(item)],
 });
+
+/** A distill in progress or under review (manual or auto). */
+interface DistillState {
+  item: IntakeItem;
+  draft: LessonDraft;
+  warnings: string[];
+}
 
 const itemDate = (iso: string): string =>
   new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -291,10 +295,14 @@ const itemDate = (iso: string): string =>
 const InboxItemCard: React.FC<{
   item: IntakeItem;
   onDistill: (item: IntakeItem) => void;
-}> = ({ item, onDistill }) => {
+  onAutoDistill?: (item: IntakeItem) => void;
+  /** True while an auto-distill runs for this item. */
+  autoBusy?: boolean;
+}> = ({ item, onDistill, onAutoDistill, autoBusy }) => {
   const { updateItem, setStatus, deleteItem } = useIntake();
   const { getLesson } = useLessonsStore();
   const { openLesson } = useLessons();
+  const { showToast } = useToast();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(item.title ?? '');
   const [note, setNote] = useState(item.note ?? '');
@@ -305,6 +313,15 @@ const InboxItemCard: React.FC<{
   const saveEdit = () => {
     updateItem(item.id, { title, note });
     setEditing(false);
+  };
+
+  const copyPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(buildCopyPrompt(item));
+      showToast('Distill prompt copied — paste it into any LLM, then Import .md the answer.');
+    } catch {
+      showToast('Could not access the clipboard.', 'error');
+    }
   };
 
   const handleDelete = () => {
@@ -331,7 +348,13 @@ const InboxItemCard: React.FC<{
         <Actions>
           {item.status === 'inbox' && (
             <>
+              {onAutoDistill && item.source === 'youtube' && (
+                <DistillBtn onClick={() => onAutoDistill(item)} disabled={autoBusy}>
+                  {autoBusy ? 'Distilling…' : 'Auto-distill'}
+                </DistillBtn>
+              )}
               <DistillBtn onClick={() => onDistill(item)}>Distill</DistillBtn>
+              <GhostBtn onClick={copyPrompt}>Copy prompt</GhostBtn>
               <GhostBtn onClick={() => setEditing(e => !e)} aria-label="Edit item">
                 <PencilIcon size={13} />
               </GhostBtn>
@@ -388,8 +411,11 @@ const InboxItemCard: React.FC<{
 
 export const InboxView: React.FC = () => {
   const { items, addItem, setStatus } = useIntake();
+  const { user } = useAuth();
+  const { showToast } = useToast();
   const [filter, setFilter] = useState<IntakeStatus>('inbox');
-  const [distilling, setDistilling] = useState<IntakeItem | null>(null);
+  const [distillState, setDistillState] = useState<DistillState | null>(null);
+  const [autoDistillingId, setAutoDistillingId] = useState<string | null>(null);
 
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
@@ -406,15 +432,36 @@ export const InboxView: React.FC = () => {
     setNote('');
   };
 
-  if (distilling) {
+  const handleManualDistill = (item: IntakeItem) => {
+    setDistillState({ item, draft: distillDraft(item), warnings: [] });
+  };
+
+  // Gemini watches the video server-side (spec #10); failures change nothing
+  // and manual Distill stays available.
+  const handleAutoDistill = async (item: IntakeItem) => {
+    if (autoDistillingId) return;
+    setAutoDistillingId(item.id);
+    try {
+      const { draft, warnings } = await autoDistill(item);
+      setDistillState({ item, draft, warnings });
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Auto-distill failed.', 'error');
+    } finally {
+      setAutoDistillingId(null);
+    }
+  };
+
+  if (distillState) {
+    const { item, draft, warnings } = distillState;
     return (
-      <StageView title="Distill" onBack={() => setDistilling(null)}>
+      <StageView title="Distill" onBack={() => setDistillState(null)}>
         <LessonEditor
           lesson={null}
-          draft={distillDraft(distilling)}
-          onSaved={lessonId => setStatus(distilling.id, 'distilled', lessonId)}
-          onSave={() => setDistilling(null)}
-          onCancel={() => setDistilling(null)}
+          draft={draft}
+          notices={warnings}
+          onSaved={lessonId => setStatus(item.id, 'distilled', lessonId)}
+          onSave={() => setDistillState(null)}
+          onCancel={() => setDistillState(null)}
         />
       </StageView>
     );
@@ -469,7 +516,13 @@ export const InboxView: React.FC = () => {
 
       <List>
         {visible.map(item => (
-          <InboxItemCard key={item.id} item={item} onDistill={setDistilling} />
+          <InboxItemCard
+            key={item.id}
+            item={item}
+            onDistill={handleManualDistill}
+            onAutoDistill={user ? handleAutoDistill : undefined}
+            autoBusy={autoDistillingId === item.id}
+          />
         ))}
         {visible.length === 0 && <EmptyState>{EMPTY_COPY[filter]}</EmptyState>}
       </List>
