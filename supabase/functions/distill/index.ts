@@ -13,8 +13,16 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const GEMINI_MODEL = 'gemini-2.5-flash';
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+/** Tried in order; a 404 ("no longer available to new users" / unknown
+ *  model) falls through to the next. Google retires model ids faster than
+ *  this app ships, and 2.5-flash was already blocked for new API keys on
+ *  first use — the chain means that class of breakage degrades to one extra
+ *  request instead of a dead feature. Any non-404 error stops the chain so
+ *  we never retry a quota or permission failure. */
+const GEMINI_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-2.5-flash'];
+
+const geminiUrl = (model: string): string =>
+  `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -111,25 +119,48 @@ Deno.serve(async (req: Request) => {
   const prompt =
     NOTATION_CORE + (body.style === 'reshaped' ? STYLE_RESHAPED : STYLE_FAITHFUL);
 
-  const geminiRes = await fetch(`${GEMINI_URL}?key=${apiKey}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [{ file_data: { file_uri: url } }, { text: prompt }],
-        },
-      ],
-    }),
+  const payload = JSON.stringify({
+    contents: [
+      {
+        parts: [{ file_data: { file_uri: url } }, { text: prompt }],
+      },
+    ],
   });
 
+  let geminiRes!: Response;
+  for (const model of GEMINI_MODELS) {
+    geminiRes = await fetch(`${geminiUrl(model)}?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: payload,
+    });
+    if (geminiRes.ok) {
+      console.log('Gemini model used:', model);
+      break;
+    }
+    // Only a missing/retired model is worth retrying; anything else (quota,
+    // permission, bad video) would fail identically on the next model.
+    if (geminiRes.status !== 404) break;
+    console.warn('Gemini model unavailable, falling through:', model);
+  }
+
   if (!geminiRes.ok) {
-    const detail = await geminiRes.text();
-    console.error('Gemini error', geminiRes.status, detail.slice(0, 500));
+    // Surface what Google actually said — a generic guess ("private or
+    // region-locked") sent us chasing the wrong cause once already. The key
+    // is redacted in case it appears in an echoed request URL.
+    const raw = (await geminiRes.text()).replaceAll(apiKey, '***');
+    let reason = raw.slice(0, 300);
+    try {
+      const parsed = JSON.parse(raw);
+      reason = parsed?.error?.message ?? reason;
+    } catch {
+      // non-JSON error body — keep the raw prefix
+    }
+    console.error('Gemini error', geminiRes.status, reason);
     const friendly =
       geminiRes.status === 429
-        ? 'Gemini quota exhausted — try again later.'
-        : 'Gemini could not process this video (it may be private or region-locked).';
+        ? `Gemini quota exhausted — try again later. (${reason})`
+        : `Gemini ${geminiRes.status}: ${reason}`;
     return json({ error: friendly }, 502);
   }
 
