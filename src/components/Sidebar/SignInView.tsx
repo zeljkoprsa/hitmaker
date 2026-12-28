@@ -5,13 +5,14 @@ import { Link } from 'react-router-dom';
 import { useToast } from '../../context/ToastContext';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 
-type AuthView = 'signin' | 'signup' | 'forgot';
+export type AuthView = 'signin' | 'signup' | 'forgot';
 
 interface SignInViewProps {
   onClose: () => void;
+  initialView?: AuthView;
 }
 
-const Form = styled.form`
+export const Form = styled.form`
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -55,7 +56,7 @@ const ViewTitle = styled.h3`
   color: ${({ theme }) => theme.colors.metronome.primary};
 `;
 
-const InputGroup = styled.div`
+export const InputGroup = styled.div`
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -91,7 +92,7 @@ const InputGroup = styled.div`
   }
 `;
 
-const SubmitButton = styled.button`
+export const SubmitButton = styled.button`
   background: linear-gradient(
     135deg,
     ${({ theme }) => theme.colors.metronome.accent} 0%,
@@ -122,7 +123,7 @@ const SubmitButton = styled.button`
   }
 `;
 
-const LinkButton = styled.button`
+export const LinkButton = styled.button`
   background: none;
   border: none;
   color: rgba(255, 255, 255, 0.4);
@@ -139,7 +140,7 @@ const LinkButton = styled.button`
   }
 `;
 
-const ErrorBox = styled.div`
+export const ErrorBox = styled.div`
   background: rgba(255, 77, 79, 0.08);
   border: 1px solid rgba(255, 77, 79, 0.25);
   border-radius: ${({ theme }) => theme.borders.radius.sm};
@@ -220,8 +221,8 @@ const Divider = styled.div`
   }
 `;
 
-const SignInView: React.FC<SignInViewProps> = ({ onClose }) => {
-  const [view, setView] = useState<AuthView>('signin');
+const SignInView: React.FC<SignInViewProps> = ({ onClose, initialView = 'signin' }) => {
+  const [view, setView] = useState<AuthView>(initialView);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);

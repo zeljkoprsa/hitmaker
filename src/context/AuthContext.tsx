@@ -1,7 +1,9 @@
 import { Session, User } from '@supabase/supabase-js';
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { initialAuthLink, isSupabaseConfigured, supabase } from '../lib/supabase';
+import { AuthLink } from '../utils/authLink';
 
 interface AuthContextType {
   session: Session | null;
@@ -10,6 +12,9 @@ interface AuthContextType {
   /** False when auth is bypassed (local dev), because the mock user has no
    *  real Supabase identity, or when Supabase isn't configured. */
   cloudSyncEnabled: boolean;
+  /** Set while the app is open from a password-reset email. */
+  authLink: AuthLink;
+  clearAuthLink: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -31,6 +36,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(BYPASS_AUTH ? mockUser : null);
   const [loading, setLoading] = useState(!BYPASS_AUTH);
+  const [authLink, setAuthLink] = useState<AuthLink>(initialAuthLink);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (BYPASS_AUTH) return;
@@ -54,6 +61,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => subscription.unsubscribe();
   }, []);
 
+  const clearAuthLink = useCallback(() => {
+    setAuthLink(null);
+    // Drop /reset-password and any error fragment, so a reload starts clean
+    navigate('/', { replace: true });
+  }, [navigate]);
+
   const signOut = async () => {
     if (BYPASS_AUTH) return;
     await supabase.auth.signOut();
@@ -64,6 +77,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     user,
     loading,
     cloudSyncEnabled: isSupabaseConfigured && !BYPASS_AUTH,
+    authLink,
+    clearAuthLink,
     signOut,
   };
 
