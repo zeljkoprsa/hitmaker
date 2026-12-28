@@ -47,6 +47,9 @@ const RETRY_TIMEOUT = 3000;
 /** A state change reaches the screen about one frame after it is made. */
 const DISPLAY_LEAD = 0.016; // seconds
 
+/** Largest believable gap between the two ways of working out what is heard */
+const TIMESTAMP_TOLERANCE = 0.03; // seconds
+
 const GESTURES = ['touchend', 'click', 'keydown'];
 
 export class Metronome {
@@ -718,8 +721,9 @@ export class Metronome {
     if (!output?.performanceTime || output.contextTime === undefined) return estimate;
 
     const heard = output.contextTime + (performance.now() - output.performanceTime) / 1000;
-    // Some browsers report nonsense here, notably right after a resume
-    return Math.abs(heard - estimate) < 0.5 ? heard : estimate;
+    // Safari counts this from when the audio hardware started, not from when the
+    // context did, so it can be off by any amount. Only use it to refine.
+    return Math.abs(heard - estimate) < TIMESTAMP_TOLERANCE ? heard : estimate;
   }
 
   /**

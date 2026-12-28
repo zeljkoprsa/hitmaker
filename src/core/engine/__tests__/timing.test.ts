@@ -22,6 +22,9 @@ class FakeAudioContext {
   /** Set while the clock stands still, as iOS leaves it after an interruption */
   private stoppedAt: number | null = null;
   resumeWorks = true;
+  outputLatency = 0.02;
+  /** How far the hardware's own count is from the context's clock */
+  timestampOffset = 0;
   destination = {};
   state = 'running';
   sampleRate = 44100;
@@ -41,6 +44,12 @@ class FakeAudioContext {
   get currentTime(): number {
     if (this.stoppedAt !== null) return this.stoppedAt;
     return (Date.now() - this.origin) / 1000;
+  }
+  getOutputTimestamp() {
+    return {
+      contextTime: this.currentTime - this.outputLatency + this.timestampOffset,
+      performanceTime: performance.now(),
+    };
   }
   createGain() {
     return { connect: vi.fn(), disconnect: vi.fn(), gain: { value: 1 } };
@@ -192,6 +201,21 @@ describe('timing', () => {
     await play(3);
     expect(worstError(0.5)).toBeLessThan(0.000001);
   });
+
+  it.each([0, -0.4, -0.2, 0.2])(
+    'shows each beat as it is heard when the hardware clock is %s seconds off',
+    async offset => {
+      const lags: number[] = [];
+      await start(120);
+      contexts[0].timestampOffset = offset;
+      metronome.onBeatHeard(event =>
+        lags.push(contexts[0].currentTime - contexts[0].outputLatency - event.timestamp)
+      );
+      await play(6);
+      expect(lags.length).toBeGreaterThan(5);
+      lags.slice(1).forEach(lag => expect(Math.abs(lag)).toBeLessThan(0.035));
+    }
+  );
 
   it('plays on when an interrupted context resumes', async () => {
     await start(120);
