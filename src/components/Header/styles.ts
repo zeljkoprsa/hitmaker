@@ -4,15 +4,10 @@ import { flex } from '../../shared/styles/mixins';
 
 export const HeaderContainer = styled.header`
   ${flex({ direction: 'row', align: 'center', justify: 'space-between' })}
-  position: absolute;
-  top: calc(${({ theme }) => theme.spacing.lg} + env(safe-area-inset-top));
-  left: ${({ theme }) => theme.spacing.lg};
-  right: ${({ theme }) => theme.spacing.lg};
-  z-index: ${({ theme }) => theme.zIndices.sticky};
-
-  @media (min-width: 1024px) {
-    left: calc(56px + ${({ theme }) => theme.spacing.lg});
-  }
+  /* In normal flow, so it can never sit on top of the beat visualizer. The
+     stage already handles the nav rail offset and the safe-area insets. */
+  flex-shrink: 0;
+  padding: ${({ theme }) => theme.spacing.lg};
 `;
 
 export const HeaderLeft = styled.div`

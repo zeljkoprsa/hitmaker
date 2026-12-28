@@ -1,14 +1,14 @@
 import { Session, User } from '@supabase/supabase-js';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
-import { supabase } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 interface AuthContextType {
   session: Session | null;
   user: User | null;
   loading: boolean;
-  /** False when auth is bypassed (local dev): the mock user has no real
-   *  Supabase identity, so cloud sync must stay disabled. */
+  /** False when auth is bypassed (local dev), because the mock user has no
+   *  real Supabase identity, or when Supabase isn't configured. */
   cloudSyncEnabled: boolean;
   signOut: () => Promise<void>;
 }
@@ -63,7 +63,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     session,
     user,
     loading,
-    cloudSyncEnabled: !BYPASS_AUTH,
+    cloudSyncEnabled: isSupabaseConfigured && !BYPASS_AUTH,
     signOut,
   };
 

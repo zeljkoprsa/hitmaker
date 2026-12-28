@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useToast } from '../../context/ToastContext';
-import { supabase } from '../../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 
 type AuthView = 'signin' | 'signup' | 'forgot';
 
@@ -297,6 +297,15 @@ const SignInView: React.FC<SignInViewProps> = ({ onClose }) => {
     if (view === 'forgot') return 'Reset Password';
     return 'Welcome Back';
   };
+
+  if (!isSupabaseConfigured) {
+    return (
+      <ErrorBox role="alert">
+        Sign-in isn&apos;t available because this copy of Hitmaker has no account server set up.
+        Your sessions and settings are still saved on this device.
+      </ErrorBox>
+    );
+  }
 
   const getSubmitLabel = () => {
     if (loading) return <Spinner />;
