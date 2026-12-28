@@ -50,6 +50,8 @@ const DISPLAY_LEAD = 0.016; // seconds
 /** Largest believable gap between the two ways of working out what is heard */
 const TIMESTAMP_TOLERANCE = 0.03; // seconds
 
+export type SystemPlaybackCommand = 'pause' | 'play';
+
 const GESTURES = ['touchend', 'click', 'keydown'];
 
 export class Metronome {
@@ -68,6 +70,10 @@ export class Metronome {
   private stalledChecks: number = 0;
   /** The context may have gone silent, so the next start uses a new one */
   private clockSuspect: boolean = false;
+
+  private systemPlaybackCallbacks: Set<(command: SystemPlaybackCommand) => void> = new Set();
+  private pausedBySystem: boolean = false;
+  private resumeRequested: boolean = false;
 
   // Audio output source registry
   private outputRegistry: OutputSourceRegistry;
@@ -119,10 +125,51 @@ export class Metronome {
   private setupAudioContextListeners() {
     if (!this.audioContext) return;
     const context = this.audioContext;
+    let previous = context.state as string;
+    this.pausedBySystem = false;
+    this.resumeRequested = false;
+
     context.onstatechange = () => {
-      logger.info(`[Metronome] AudioContext state changed to: ${context.state}`);
-      if ((context.state as string) === 'interrupted') this.clockSuspect = true;
+      const state = context.state as string;
+      const from = previous;
+      previous = state;
+      logger.info(`[Metronome] AudioContext state changed from ${from} to ${state}`);
+
+      if (state === 'interrupted') this.clockSuspect = true;
+
+      // Nothing here ever suspends the context, so going straight from running
+      // to suspended means someone pressed pause outside the page.
+      if (from === 'running' && state === 'suspended' && this.systemPlaybackCallbacks.size > 0) {
+        this.pausedBySystem = true;
+        this.notifySystemPlayback('pause');
+        return;
+      }
+
+      if (state === 'running') {
+        const pressedPlay = this.pausedBySystem && !this.resumeRequested;
+        this.pausedBySystem = false;
+        this.resumeRequested = false;
+        if (pressedPlay && !this.playing && !this.starting) this.notifySystemPlayback('play');
+        return;
+      }
+
       if (this.playing && this.isInterrupted()) this.requestResume();
+    };
+  }
+
+  private notifySystemPlayback(command: SystemPlaybackCommand): void {
+    this.systemPlaybackCallbacks.forEach(callback => callback(command));
+  }
+
+  /**
+   * Registers a callback for pause and play pressed outside the page, such as on
+   * the iPhone lock screen. iOS applies those to the audio context directly and
+   * never calls the page's Media Session handlers for web audio.
+   */
+  onSystemPlayback(callback: (command: SystemPlaybackCommand) => void): () => void {
+    this.systemPlaybackCallbacks.add(callback);
+    return () => {
+      this.systemPlaybackCallbacks.delete(callback);
     };
   }
 
@@ -133,6 +180,7 @@ export class Metronome {
   }
 
   private requestResume(): void {
+    this.resumeRequested = true;
     this.audioContext?.resume().catch(e => logger.error('Could not resume audio context:', e));
   }
 
@@ -203,6 +251,7 @@ export class Metronome {
   private async resumeWithin(milliseconds: number): Promise<boolean> {
     const context = this.audioContext;
     if (!context) return false;
+    this.resumeRequested = true;
     let timer = 0;
     const timeout = new Promise<boolean>(resolve => {
       timer = window.setTimeout(() => resolve(false), milliseconds);
@@ -509,7 +558,8 @@ export class Metronome {
       }
 
       // Do this before anything is awaited, while the browser still counts the tap
-      if (this.clockSuspect) this.replaceAudioContext();
+      // A hidden page has no tap, and may not be allowed to open a new context.
+      if (this.clockSuspect && document.visibilityState !== 'hidden') this.replaceAudioContext();
 
       if (this.isInterrupted() && !(await this.resumeWithin(RESUME_TIMEOUT))) {
         this.replaceAudioContext();

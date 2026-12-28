@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 
 import { useMetronome } from '@features/Metronome/context/MetronomeProvider';
 
@@ -14,7 +14,7 @@ import { useWakeLock } from '../hooks/useWakeLock';
  * Mounted once in AppInner; renders nothing.
  */
 export const GlobalPlaybackControls: React.FC = () => {
-  const { isPlaying, togglePlay, tempo, setTempo } = useMetronome();
+  const { isPlaying, togglePlay, tempo, setTempo, onSystemPlayback } = useMetronome();
   const { sessionPhase, pauseSession, resumeSession } = useSession();
 
   // During a run, play/pause means pause/resume the session — it owns the
@@ -39,6 +39,20 @@ export const GlobalPlaybackControls: React.FC = () => {
   useWakeLock(isPlaying || sessionPhase !== 'idle');
   useKeyboardShortcuts({ togglePlay: smartTogglePlay, tempo, setTempo });
   useMediaSession({ isPlaying: inProgress, tempo, togglePlay: smartTogglePlay, setTempo });
+
+  // Pause and play from the iPhone lock screen, which bypass the Media Session
+  const latest = useRef({ inProgress, smartTogglePlay });
+  useEffect(() => {
+    latest.current = { inProgress, smartTogglePlay };
+  });
+  useEffect(
+    () =>
+      onSystemPlayback(command => {
+        const current = latest.current;
+        if (current.inProgress === (command === 'pause')) current.smartTogglePlay();
+      }),
+    [onSystemPlayback]
+  );
 
   return null;
 };

@@ -12,7 +12,7 @@ import React, {
 
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import { Metronome } from '../../../core/engine/Metronome';
+import { Metronome, SystemPlaybackCommand } from '../../../core/engine/Metronome';
 import { ITickEvent } from '../../../core/interfaces/ITickEvent';
 import { OutputSourceRegistry } from '../../../core/output/OutputSourceRegistry';
 import { SampleAudioSource } from '../../../core/output/SampleAudioSource';
@@ -59,6 +59,7 @@ interface MetronomeContextType {
   setMuted: (muted: boolean) => void;
   setSound: (soundId: string) => Promise<void>;
   onTick: (callback: (event: ITickEvent) => void) => () => void;
+  onSystemPlayback: (callback: (command: SystemPlaybackCommand) => void) => () => void;
 }
 
 // Create the context with default values
@@ -471,6 +472,11 @@ export const MetronomeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   }, []);
 
+  const onSystemPlayback = useCallback(
+    (callback: (command: SystemPlaybackCommand) => void) => metronome.onSystemPlayback(callback),
+    [metronome]
+  );
+
   // Context value constructed from the synced state
   const contextValue: MetronomeContextType = {
     isPlaying: state.isPlaying,
@@ -493,6 +499,7 @@ export const MetronomeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setMuted,
     setSound,
     onTick,
+    onSystemPlayback,
   };
 
   return <MetronomeContext.Provider value={contextValue}>{children}</MetronomeContext.Provider>;
