@@ -15,15 +15,31 @@ interface Click {
 }
 
 let clicks: Click[] = [];
+let contexts: FakeAudioContext[] = [];
 
 class FakeAudioContext {
   private origin = Date.now();
+  /** Set while the clock stands still, as iOS leaves it after an interruption */
+  private stoppedAt: number | null = null;
+  resumeWorks = true;
   destination = {};
   state = 'running';
   sampleRate = 44100;
-  onstatechange = null;
+  onstatechange: (() => void) | null = null;
 
-  get currentTime() {
+  constructor() {
+    contexts.push(this);
+  }
+
+  interrupt(state: string, resumeWorks: boolean) {
+    this.stoppedAt = this.currentTime;
+    this.resumeWorks = resumeWorks;
+    this.state = state;
+    this.onstatechange?.();
+  }
+
+  get currentTime(): number {
+    if (this.stoppedAt !== null) return this.stoppedAt;
     return (Date.now() - this.origin) / 1000;
   }
   createGain() {
@@ -51,7 +67,11 @@ class FakeAudioContext {
       },
     };
   }
-  resume() {
+  resume(): Promise<void> {
+    if (!this.resumeWorks) return new Promise(() => {});
+    if (this.stoppedAt !== null) this.origin = Date.now() - this.stoppedAt * 1000;
+    this.stoppedAt = null;
+    this.state = 'running';
     return Promise.resolve();
   }
   close() {
@@ -99,6 +119,7 @@ describe('timing', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     clicks = [];
+    contexts = [];
     (global as any).AudioContext = FakeAudioContext;
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(global, 'fetch').mockResolvedValue({
@@ -170,6 +191,56 @@ describe('timing', () => {
     expect(beats.slice(0, 4)).toEqual([1, 2, 3, 1]);
     await play(3);
     expect(worstError(0.5)).toBeLessThan(0.000001);
+  });
+
+  it('plays on when an interrupted context resumes', async () => {
+    await start(120);
+    await play(2);
+    contexts[contexts.length - 1].interrupt('interrupted', true);
+    await play(3);
+    expect(contexts).toHaveLength(1);
+    expect(worstError(0.5)).toBeLessThan(0.000001);
+    expect(heard().length).toBeGreaterThan(8);
+  });
+
+  it.each(['interrupted', 'suspended', 'running'])(
+    'replaces a context that is stuck while %s',
+    async state => {
+      await start(120);
+      await play(2);
+      contexts[0].interrupt(state, false);
+      clicks = [];
+      await play(2.7);
+      expect(contexts).toHaveLength(2);
+      await play(4);
+      expect(heard().length).toBeGreaterThanOrEqual(8);
+      expect(worstError(0.5)).toBeLessThan(0.000001);
+    }
+  );
+
+  it('uses the next touch when the replacement is refused too', async () => {
+    await start(120);
+    await play(1);
+    contexts[0].interrupt('interrupted', false);
+    await play(2.6);
+    contexts[1].interrupt('suspended', false);
+    await play(1);
+    clicks = [];
+    document.dispatchEvent(new Event('touchend'));
+    expect(contexts).toHaveLength(3);
+    await play(2.2);
+    expect(heard().length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('starts on a new context after an interruption, even if resume never answers', async () => {
+    await start(120);
+    await metronome.stop();
+    contexts[0].interrupt('interrupted', false);
+    clicks = [];
+    await metronome.start();
+    expect(contexts).toHaveLength(2);
+    await play(2);
+    expect(heard()).toHaveLength(4);
   });
 
   it('goes quiet as soon as it is stopped', async () => {

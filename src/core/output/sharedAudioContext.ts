@@ -7,6 +7,15 @@
  */
 let sharedContext: AudioContext | null = null;
 
+/**
+ * Asks iOS to treat the clicks as playback, like a music app. By default web
+ * audio obeys the silent switch and stops when the screen locks.
+ */
+const claimPlaybackSession = (): void => {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (session) session.type = 'playback';
+};
+
 /** Returns the shared context, creating it if there is none or it was closed. */
 export const getSharedAudioContext = (): AudioContext => {
   if (!sharedContext || sharedContext.state === 'closed') {
@@ -14,6 +23,7 @@ export const getSharedAudioContext = (): AudioContext => {
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextClass) throw new Error('Browser does not support Web Audio API');
+    claimPlaybackSession();
     sharedContext = new AudioContextClass();
   }
   return sharedContext;

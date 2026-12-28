@@ -35,8 +35,19 @@ const REPLAN_MARGIN = 0.02; // seconds
 /** A beat missed by more than this is skipped rather than played off the grid. */
 const LATE_LIMIT = 0.01; // seconds
 
+/** Checks in a row, one per PLAN_INTERVAL, that find the audio clock standing
+ *  still before the context is asked to resume, and before it is replaced. */
+const STALL_CHECKS = 7;
+const REPLACE_CHECKS = 25;
+
+/** How long to wait for a context to resume when starting, in milliseconds */
+const RESUME_TIMEOUT = 1500;
+const RETRY_TIMEOUT = 3000;
+
 /** A state change reaches the screen about one frame after it is made. */
 const DISPLAY_LEAD = 0.016; // seconds
+
+const GESTURES = ['touchend', 'click', 'keydown'];
 
 export class Metronome {
   private audioContext: AudioContext | null = null;
@@ -48,6 +59,12 @@ export class Metronome {
   /** Beats handed over but not due yet, oldest first */
   private plannedBeats: { time: number; beat: number; measure: number }[] = [];
   private lastTickTime: number = 0;
+
+  private starting: boolean = false;
+  private lastClockTime: number = -1;
+  private stalledChecks: number = 0;
+  /** The context may have gone silent, so the next start uses a new one */
+  private clockSuspect: boolean = false;
 
   // Audio output source registry
   private outputRegistry: OutputSourceRegistry;
@@ -84,6 +101,7 @@ export class Metronome {
 
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.handleVisibilityChange);
+      GESTURES.forEach(type => document.addEventListener(type, this.handleUserGesture, true));
     }
   }
 
@@ -97,37 +115,101 @@ export class Metronome {
 
   private setupAudioContextListeners() {
     if (!this.audioContext) return;
-    this.audioContext.onstatechange = () => {
-      logger.info(`[Metronome] AudioContext state changed to: ${this.audioContext?.state}`);
-      if (
-        this.playing &&
-        this.audioContext &&
-        (this.audioContext.state === 'suspended' ||
-          (this.audioContext.state as string) === 'interrupted')
-      ) {
-        // Try to automatically resume if we were playing
-        this.audioContext
-          .resume()
-          .catch(e => logger.error('Could not auto-resume audio context:', e));
-      }
+    const context = this.audioContext;
+    context.onstatechange = () => {
+      logger.info(`[Metronome] AudioContext state changed to: ${context.state}`);
+      if ((context.state as string) === 'interrupted') this.clockSuspect = true;
+      if (this.playing && this.isInterrupted()) this.requestResume();
     };
+  }
+
+  /** iOS reports 'interrupted' after a call, a lock or a change of headphones. */
+  private isInterrupted(): boolean {
+    const state = this.audioContext?.state as string | undefined;
+    return state === 'suspended' || state === 'interrupted';
+  }
+
+  private requestResume(): void {
+    this.audioContext?.resume().catch(e => logger.error('Could not resume audio context:', e));
   }
 
   private handleVisibilityChange = (): void => {
     if (document.visibilityState === 'visible') {
-      if (this.playing && this.audioContext) {
-        // If the context got suspended by the OS, try to resume it
-        if (
-          this.audioContext.state === 'suspended' ||
-          (this.audioContext.state as string) === 'interrupted'
-        ) {
-          this.audioContext
-            .resume()
-            .catch(e => logger.error('Could not resume audio context on visibility change', e));
-        }
-      }
+      this.stalledChecks = 0;
+      if (this.playing && this.isInterrupted()) this.requestResume();
+    } else if (navigator.maxTouchPoints > 0) {
+      // A phone may take the audio away without saying so
+      this.clockSuspect = true;
     }
   };
+
+  /** Phones only give sound back during a touch, so use the next one. */
+  private handleUserGesture = (): void => {
+    if (this.playing && this.stalledChecks >= STALL_CHECKS) this.replaceAudioContext();
+  };
+
+  /**
+   * Notices an audio clock that has stopped while playing. The context can
+   * claim to be running and still be silent, so the clock itself is watched.
+   */
+  private checkClock(): void {
+    if (!this.audioContext || document.visibilityState === 'hidden') return;
+
+    const { currentTime } = this.audioContext;
+    if (currentTime !== this.lastClockTime) {
+      this.lastClockTime = currentTime;
+      this.stalledChecks = 0;
+      return;
+    }
+
+    this.stalledChecks++;
+    if (this.stalledChecks === REPLACE_CHECKS) {
+      this.replaceAudioContext();
+      // Keep counting, so a touch can try again if this one stays silent too
+      this.stalledChecks = REPLACE_CHECKS;
+    } else if (this.stalledChecks % STALL_CHECKS === 0) {
+      this.requestResume();
+    }
+  }
+
+  /** Swaps a dead audio context for a new one. Playback goes on from beat 1. */
+  private replaceAudioContext(): void {
+    logger.warn('[Metronome] Replacing an audio context that went silent');
+    this.cancelPending();
+    if (this.audioContext) this.audioContext.onstatechange = null;
+    closeSharedAudioContext().catch(e => logger.warn('Could not close audio context:', e));
+
+    this.ensureAudioContext();
+    this.requestResume();
+    this.resetToFirstBeat();
+    this.clockSuspect = false;
+    this.planBeats();
+  }
+
+  private resetToFirstBeat(): void {
+    this.currentBeat = 0;
+    this.currentMeasure = 1;
+    this.plannedBeats = [];
+    this.unheardBeats = [];
+    this.stalledChecks = 0;
+    this.lastClockTime = this.audioContext?.currentTime ?? 0;
+    this.nextNoteTime = this.lastClockTime + START_DELAY;
+  }
+
+  /** Resumes the context, giving up after a while: on iOS it may never answer. */
+  private async resumeWithin(milliseconds: number): Promise<boolean> {
+    const context = this.audioContext;
+    if (!context) return false;
+    let timer = 0;
+    const timeout = new Promise<boolean>(resolve => {
+      timer = window.setTimeout(() => resolve(false), milliseconds);
+    });
+    try {
+      return await Promise.race([context.resume().then(() => true), timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   /**
    * Initializes the metronome with the provided configuration
@@ -211,6 +293,7 @@ export class Metronome {
   private scheduler(): void {
     if (!this.playing || !this.audioContext) return;
 
+    this.checkClock();
     this.planBeats();
     this.timerID = window.setTimeout(() => this.scheduler(), PLAN_INTERVAL);
   }
@@ -407,7 +490,8 @@ export class Metronome {
    * Starts the metronome
    */
   async start(): Promise<void> {
-    if (this.playing) return;
+    if (this.playing || this.starting) return;
+    this.starting = true;
 
     try {
       // Create the AudioContext lazily if needed (e.g. inside user gesture)
@@ -421,17 +505,17 @@ export class Metronome {
         throw new Error('Metronome not initialized');
       }
 
-      // Resume audio context if it's suspended
-      if (this.audioContext.state === 'suspended') {
-        await this.audioContext.resume();
+      // Do this before anything is awaited, while the browser still counts the tap
+      if (this.clockSuspect) this.replaceAudioContext();
+
+      if (this.isInterrupted() && !(await this.resumeWithin(RESUME_TIMEOUT))) {
+        this.replaceAudioContext();
+        if (!(await this.resumeWithin(RETRY_TIMEOUT))) {
+          throw new Error('The browser did not start the audio');
+        }
       }
 
-      // Reset counters
-      this.currentBeat = 0;
-      this.currentMeasure = 1;
-
-      this.plannedBeats = [];
-      this.nextNoteTime = this.audioContext.currentTime + START_DELAY;
+      this.resetToFirstBeat();
 
       // Set playing to true before starting the scheduler
       this.playing = true;
@@ -446,6 +530,8 @@ export class Metronome {
       this.notifyError(error as Error);
       this.playing = false; // Ensure playing is false if start fails
       throw error;
+    } finally {
+      this.starting = false;
     }
   }
 
@@ -703,6 +789,7 @@ export class Metronome {
   async dispose(): Promise<void> {
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+      GESTURES.forEach(type => document.removeEventListener(type, this.handleUserGesture, true));
     }
 
     await this.stop();
