@@ -223,9 +223,9 @@ export class SampleAudioSource extends BaseOutputSource {
     this.setMuted(this.audioConfig.muted || false);
   }
 
-  cancelPending(): void {
-    if (this.audioContext) this.voices.cancelAfter(this.audioContext.currentTime);
-    this.lastSource = null;
+  cancelPending(from?: number): void {
+    if (this.audioContext) this.voices.cancelAfter(from ?? this.audioContext.currentTime);
+    this.lastSource = this.voices.latest();
   }
 
   protected async processTickImpl(event: ITickEvent): Promise<void> {
@@ -272,11 +272,7 @@ export class SampleAudioSource extends BaseOutputSource {
       return;
     }
 
-    if (this.audioConfig.muted) {
-      logger.debug('Cannot play click - audio is muted');
-      return;
-    }
-
+    // Muting is left to the gain node, so unmuting is heard at once
     const sound = getSoundById(this.currentSoundId);
     if (!sound) {
       logger.warn(`Cannot play click - sound ID ${this.currentSoundId} not found`);

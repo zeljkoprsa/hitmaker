@@ -23,6 +23,18 @@ export type { MetronomeConfig, MetronomeState };
  *  already late by the time the audio device picks it up. */
 const START_DELAY = 0.06; // seconds
 
+/** How far ahead beats are handed to the audio clock. They play even while the
+ *  page is frozen or its timers are slowed down, so this is the longest stall
+ *  the pulse survives. A settings change plans the beats again. */
+const PLAN_AHEAD = 2; // seconds
+const PLAN_INTERVAL = 100; // milliseconds
+
+/** Beats due sooner than this are left alone when settings change. */
+const REPLAN_MARGIN = 0.02; // seconds
+
+/** A beat missed by more than this is skipped rather than played off the grid. */
+const LATE_LIMIT = 0.01; // seconds
+
 /** A state change reaches the screen about one frame after it is made. */
 const DISPLAY_LEAD = 0.016; // seconds
 
@@ -33,8 +45,8 @@ export class Metronome {
   private currentBeat: number = 0;
   private currentMeasure: number = 1;
   private playing: boolean = false;
-  private lookahead: number = 25.0; // milliseconds
-  private scheduleAheadTime: number = 0.2; // seconds
+  /** Beats handed over but not due yet, oldest first */
+  private plannedBeats: { time: number; beat: number; measure: number }[] = [];
   private lastTickTime: number = 0;
 
   // Audio output source registry
@@ -112,16 +124,6 @@ export class Metronome {
           this.audioContext
             .resume()
             .catch(e => logger.error('Could not resume audio context on visibility change', e));
-        }
-
-        // Reset the scheduling time to prevent scheduling a barrage of missed ticks
-        const now = this.audioContext.currentTime;
-        // Add a small buffer (e.g. 0.05s) so the next note plays immediately without overlapping the current time exactly
-        if (this.nextNoteTime < now) {
-          logger.info(
-            `[Metronome] Resetting nextNoteTime after sleep/background. Was ${this.nextNoteTime}, now ${now}.`
-          );
-          this.nextNoteTime = now + 0.05;
         }
       }
     }
@@ -204,22 +206,64 @@ export class Metronome {
   }
 
   /**
-   * Schedules the next tick and advances the beat counter
+   * Keeps the audio clock supplied with beats while playing
    */
   private scheduler(): void {
-    // If we're not playing or the audio context is null, don't schedule anything
     if (!this.playing || !this.audioContext) return;
 
-    // While there are notes to be scheduled in our lookahead window
-    while (this.nextNoteTime < this.audioContext.currentTime + this.scheduleAheadTime) {
-      this.scheduleTick(this.nextNoteTime);
-      this.advanceNote();
+    this.planBeats();
+    this.timerID = window.setTimeout(() => this.scheduler(), PLAN_INTERVAL);
+  }
+
+  /** Hands over every beat due within PLAN_AHEAD. */
+  private planBeats(): void {
+    if (!this.playing || !this.audioContext) return;
+    const now = this.audioContext.currentTime;
+
+    while (this.plannedBeats.length > 0 && this.plannedBeats[0].time < now) {
+      this.plannedBeats.shift();
     }
 
-    // Schedule the next scheduler call only if we're still playing
-    if (this.playing) {
-      this.timerID = window.setTimeout(() => this.scheduler(), this.lookahead);
+    while (this.nextNoteTime < now + PLAN_AHEAD) {
+      // After a longer stall, rejoin the original grid instead of catching up
+      if (this.nextNoteTime >= now - LATE_LIMIT) {
+        this.plannedBeats.push({
+          time: this.nextNoteTime,
+          beat: this.currentBeat,
+          measure: this.currentMeasure,
+        });
+        this.scheduleTick(this.nextNoteTime);
+      }
+      this.advanceNote();
     }
+  }
+
+  /** Takes back the beats still to come, so they can be planned again. */
+  private rewindToNextBeat(): void {
+    if (!this.playing || !this.audioContext) return;
+
+    const earliest = this.audioContext.currentTime + REPLAN_MARGIN;
+    const index = this.plannedBeats.findIndex(planned => planned.time >= earliest);
+    if (index === -1) return;
+
+    const { time, beat, measure } = this.plannedBeats[index];
+    this.plannedBeats.length = index;
+    this.cancelPending(time - 0.001);
+    this.unheardBeats = this.unheardBeats.filter(event => event.timestamp < time);
+    this.nextNoteTime = time;
+    this.currentBeat = beat;
+    this.currentMeasure = measure;
+  }
+
+  private cancelPending(from?: number): void {
+    this.outputRegistry.getActiveSource()?.cancelPending?.(from);
+    this.audioSource?.cancelPending?.(from);
+  }
+
+  /** Applies a changed sound or setting from the next beat on. */
+  refresh(): void {
+    this.rewindToNextBeat();
+    this.planBeats();
   }
 
   /**
@@ -386,6 +430,7 @@ export class Metronome {
       this.currentBeat = 0;
       this.currentMeasure = 1;
 
+      this.plannedBeats = [];
       this.nextNoteTime = this.audioContext.currentTime + START_DELAY;
 
       // Set playing to true before starting the scheduler
@@ -421,8 +466,8 @@ export class Metronome {
       }
 
       // Clicks are handed over ahead of time, so take back the ones still to come
-      this.outputRegistry.getActiveSource()?.cancelPending?.();
-      this.audioSource?.cancelPending?.();
+      this.cancelPending();
+      this.plannedBeats = [];
       this.unheardBeats = [];
       if (this.frameID !== null) {
         cancelAnimationFrame(this.frameID);
@@ -451,6 +496,7 @@ export class Metronome {
     // Skip update if value hasn't changed
     if (this.config.tempo === clampedBpm) return;
     this.config.tempo = clampedBpm;
+    this.refresh();
     this.notifyChange();
   }
 
@@ -466,11 +512,13 @@ export class Metronome {
       return;
     }
 
+    this.rewindToNextBeat();
     this.config.timeSignature = timeSignature;
     this.currentBeat = 0; // Reset beat counter on time signature change
 
     // Use centralized default accent pattern logic
     this.config.accents = getDefaultAccentPattern(timeSignature.beats, timeSignature.noteValue);
+    this.planBeats();
 
     this.notifyChange();
   }
@@ -479,6 +527,7 @@ export class Metronome {
     // Skip update if value hasn't changed
     if (this.config.subdivision === subdivision) return;
     this.config.subdivision = subdivision;
+    this.refresh();
     this.notifyChange();
   }
 
@@ -494,6 +543,7 @@ export class Metronome {
       return;
     }
     this.config.accents = accents;
+    this.refresh();
     this.notifyChange();
   }
 
@@ -599,7 +649,8 @@ export class Metronome {
 
   /**
    * Registers a callback for tick events, called when they are scheduled,
-   * which is ahead of when they are heard
+   * which is ahead of when they are heard. A beat is reported again if a
+   * settings change plans it a second time.
    */
   onTick(callback: (event: ITickEvent) => void): () => void {
     this.tickCallbacks.add(callback);

@@ -1,5 +1,5 @@
-/** Clicks handed to the audio clock ahead of time, kept so Stop can silence
- *  the ones that have not sounded yet. */
+/** Clicks handed to the audio clock ahead of time, kept so the ones that
+ *  have not sounded yet can be taken back. */
 export class ScheduledVoices {
   private voices: Map<AudioBufferSourceNode, number> = new Map();
 
@@ -11,10 +11,15 @@ export class ScheduledVoices {
     this.voices.delete(voice);
   }
 
-  /** Drops every click due after `now`. One already sounding rings out. */
-  cancelAfter(now: number): void {
+  /** The click due last, or null when none is left. */
+  latest(): AudioBufferSourceNode | null {
+    return Array.from(this.voices.keys()).pop() ?? null;
+  }
+
+  /** Drops every click due after `time`. One already sounding rings out. */
+  cancelAfter(time: number): void {
     this.voices.forEach((startTime, voice) => {
-      if (startTime <= now) return;
+      if (startTime <= time) return;
       voice.stop();
       voice.disconnect();
       this.voices.delete(voice);
