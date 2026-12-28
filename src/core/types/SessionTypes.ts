@@ -2,7 +2,7 @@ import { SubdivisionType, TimeSignature } from './MetronomeTypes';
 
 /** Guided-run block kinds. Untyped blocks are classic exercise blocks
  *  (Workouts, My Sessions): tempo runs, timer shows overtime, user advances
- *  manually. Typed blocks (lessons) add coach semantics:
+ *  manually. Typed blocks (lessons, Tempo Trainer) add coach semantics:
  *  - teach: content center stage, no countdown, advances on user action
  *  - do:    exercise at a tempo for a duration, auto-advances at 0
  *  - break: explicit rest with countdown, metronome silent, auto-advances */
