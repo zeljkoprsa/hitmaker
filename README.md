@@ -74,13 +74,19 @@ A modern, minimal metronome built to help musicians practice with precision timi
    npm install
    ```
 
-4. Start the development server:
+4. Optional: enable sign-in and sync. Copy `.env.example` to `.env.local` and fill in the Supabase URL and public key. Without them the app runs signed out and saves to this device only.
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+5. Start the development server:
 
    ```bash
    npm start
    ```
 
-5. Open your browser and visit `http://localhost:3000` to see the app running.
+6. Open your browser and visit `http://localhost:3000` to see the app running.
 
 ## Project Structure
 

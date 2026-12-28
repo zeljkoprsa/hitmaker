@@ -11,20 +11,32 @@ import * as serviceWorkerRegistration from './serviceWorkerRegistration';
 const container = document.getElementById('root');
 const root = createRoot(container!);
 
+const app = (
+  <BrowserRouter>
+    <App />
+  </BrowserRouter>
+);
+
+// Analytics only run when a real PostHog project key is set (.env.production).
+// Local development has none, so it never pollutes the production data.
+const posthogKey = process.env.REACT_APP_POSTHOG_KEY;
+
 root.render(
   <React.StrictMode>
-    <PostHogProvider
-      apiKey={process.env.REACT_APP_POSTHOG_KEY || ''}
-      options={{
-        api_host: process.env.REACT_APP_POSTHOG_HOST || 'https://eu.i.posthog.com',
-        capture_exceptions: true,
-        debug: process.env.NODE_ENV === 'development',
-      }}
-    >
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </PostHogProvider>
+    {posthogKey ? (
+      <PostHogProvider
+        apiKey={posthogKey}
+        options={{
+          api_host: process.env.REACT_APP_POSTHOG_HOST || 'https://eu.i.posthog.com',
+          capture_exceptions: true,
+          debug: process.env.NODE_ENV === 'development',
+        }}
+      >
+        {app}
+      </PostHogProvider>
+    ) : (
+      app
+    )}
   </React.StrictMode>
 );
 
