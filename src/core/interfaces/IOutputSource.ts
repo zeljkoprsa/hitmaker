@@ -71,8 +71,9 @@ export interface IOutputSource {
 
   /**
    * Silences output that is scheduled but has not sounded yet
+   * @param from Audio clock time to cancel from, now if left out
    */
-  cancelPending?(): void;
+  cancelPending?(from?: number): void;
 
   /**
    * Updates the output source configuration based on metronome settings

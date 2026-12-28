@@ -179,8 +179,8 @@ export class WebAudioSource extends BaseOutputSource {
     this.setMuted(this.audioConfig.muted || false);
   }
 
-  cancelPending(): void {
-    if (this.audioContext) this.voices.cancelAfter(this.audioContext.currentTime);
+  cancelPending(from?: number): void {
+    if (this.audioContext) this.voices.cancelAfter(from ?? this.audioContext.currentTime);
   }
 
   protected async processTickImpl(event: ITickEvent): Promise<void> {
@@ -209,7 +209,8 @@ export class WebAudioSource extends BaseOutputSource {
    * Plays a click sound at the specified time
    */
   private playClick(time: number, isAccented: boolean): void {
-    if (!this.audioContext || !this.gainNode || this.audioConfig.muted) return;
+    // Muting is left to the gain node, so unmuting is heard at once
+    if (!this.audioContext || !this.gainNode) return;
 
     // Choose the appropriate buffer
     const buffer = isAccented ? this.accentedClickBuffer : this.clickBuffer;

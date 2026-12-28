@@ -247,6 +247,7 @@ export const MetronomeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
         await sampleSource.setSound(initialSoundId);
         registry.setActiveSource('sample');
+        metronome.refresh();
       } catch (error) {
         console.error('Error initializing sound:', error);
       } finally {
@@ -448,6 +449,7 @@ export const MetronomeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
         await sampleSource.setSound(newSoundId);
         registry.setActiveSource('sample');
+        metronome.refresh();
 
         setSoundIdState(newSoundId);
         localStorage.setItem('metrodome-sound-preference', newSoundId);
@@ -457,7 +459,7 @@ export const MetronomeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setIsLoadingSound(false);
       }
     },
-    [state.volume, state.muted]
+    [metronome, state.volume, state.muted]
   );
 
   // Register tick callback

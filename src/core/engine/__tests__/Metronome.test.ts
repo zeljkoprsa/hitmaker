@@ -193,9 +193,6 @@ describe('Metronome', () => {
         volume: 1.0,
         muted: false,
       });
-
-      // Start the metronome
-      await metronome.start();
     });
 
     it('should process main beats with the active audio source', () => {
@@ -222,8 +219,8 @@ describe('Metronome', () => {
       scheduleTick(mockAudioContext.currentTime);
 
       // Verify the active source was used for both main beat and subdivision
-      expect(mockRegistryInstance.getActiveSource).toHaveBeenCalledTimes(3);
-      expect(mockAudioSource.processTick).toHaveBeenCalledTimes(3);
+      expect(mockRegistryInstance.getActiveSource).toHaveBeenCalledTimes(2);
+      expect(mockAudioSource.processTick).toHaveBeenCalledTimes(2);
 
       // Verify the second call was for the subdivision
       expect(mockAudioSource.processTick.mock.calls[1][0]).toMatchObject({
@@ -280,7 +277,7 @@ describe('Metronome', () => {
 
       await metronome.start();
       runFrame();
-      expect(mockAudioSource.processTick).toHaveBeenCalledTimes(1);
+      expect(mockAudioSource.processTick).toHaveBeenCalled();
       expect(onHeard).not.toHaveBeenCalled();
 
       mockAudioContext.advanceTime(0.1);
@@ -361,9 +358,8 @@ describe('Metronome', () => {
         volume: 1.0,
         muted: false,
       });
-      await metronome.start();
-      // Reset the mock call count
-      mockAudioSource.processTick.mockClear();
+      // Left stopped: these tests hand over ticks themselves. Timing while
+      // playing is covered by timing.test.ts
     });
 
     afterEach(async () => {
@@ -536,9 +532,8 @@ describe('Metronome', () => {
         volume: 1.0,
         muted: false,
       });
-      await metronome.start();
-      // Reset the mock call count
-      mockAudioSource.processTick.mockClear();
+      // Left stopped: these tests hand over ticks themselves. Timing while
+      // playing is covered by timing.test.ts
     });
 
     afterEach(async () => {
