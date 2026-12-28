@@ -7,6 +7,7 @@ import { OutputSourceConfig } from '../../interfaces/IOutputSource';
 import { ITickEvent } from '../../interfaces/ITickEvent';
 import { AccentLevel } from '../../types/MetronomeTypes';
 import { SampleAudioSource } from '../SampleAudioSource';
+import { closeSharedAudioContext, getSharedAudioContext } from '../sharedAudioContext';
 
 // Mock getSoundById function
 // OutputSourceRegistry mock removed to use real implementation
@@ -28,7 +29,9 @@ class MockAudioContext {
   createBufferSource() {
     return {
       connect: vi.fn(),
+      disconnect: vi.fn(),
       start: vi.fn(),
+      stop: vi.fn(),
       buffer: null,
       onended: null,
     };
@@ -102,6 +105,7 @@ describe('SampleAudioSource', () => {
     if (sampleSource) {
       await sampleSource.dispose();
     }
+    await closeSharedAudioContext();
   });
 
   describe('initialization', () => {
@@ -161,6 +165,23 @@ describe('SampleAudioSource', () => {
     it('should set sound successfully', async () => {
       await expect(sampleSource.setSound('electronic-click')).resolves.not.toThrow();
       expect(sampleSource.getCurrentSoundId()).toBe('electronic-click');
+    });
+
+    it('retries a sample that fails to load instead of going silent', async () => {
+      vi.mocked(global.fetch).mockRejectedValueOnce(new Error('Network error'));
+      await sampleSource.setSound('electronic-click');
+      const played = Array.from((sampleSource as any).sampleBuffers.values());
+      expect(played.every((buffer: any) => buffer.duration === 0.2)).toBe(true);
+    });
+
+    it('keeps the previous sound when a sample cannot be loaded', async () => {
+      vi.useFakeTimers();
+      vi.mocked(global.fetch).mockRejectedValue(new Error('Offline'));
+      const change = expect(sampleSource.setSound('electronic-click')).rejects.toThrow('Offline');
+      await vi.runAllTimersAsync();
+      await change;
+      vi.useRealTimers();
+      expect(sampleSource.getCurrentSoundId()).toBe('metronome-quartz');
     });
 
     it('should handle invalid sound IDs', async () => {
@@ -285,6 +306,48 @@ describe('SampleAudioSource', () => {
       await sampleSource.processTick(tickEvent);
 
       expect(resumeSpy).toHaveBeenCalled();
+    });
+  });
+
+  describe('cancelling scheduled clicks', () => {
+    const tickAt = (timestamp: number): ITickEvent => ({
+      type: 'beat',
+      timestamp,
+      beatNumber: 1,
+      measureNumber: 1,
+      tempo: 120,
+      timeSignature: { beats: 4, noteValue: 4 },
+      subdivision: 'quarter',
+      accentLevel: AccentLevel.Normal,
+      beatDuration: 500,
+      nextTickTime: timestamp + 0.5,
+    });
+
+    it('silences clicks still to come and lets the sounding one ring out', async () => {
+      await sampleSource.initialize({ id: 'sample', type: 'sample', enabled: true });
+      const createSpy = vi.spyOn(mockAudioContext, 'createBufferSource');
+
+      await sampleSource.processTick(tickAt(0));
+      await sampleSource.processTick(tickAt(0.5));
+      await sampleSource.processTick(tickAt(1));
+      mockAudioContext.advanceTime(0.1);
+
+      sampleSource.cancelPending();
+
+      const [sounding, next, last] = createSpy.mock.results.map(result => result.value);
+      expect(sounding.disconnect).not.toHaveBeenCalled();
+      expect(next.disconnect).toHaveBeenCalledTimes(1);
+      expect(last.disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('plays on the shared clock and leaves it open when disposed', async () => {
+      await sampleSource.initialize({ id: 'sample', type: 'sample', enabled: true });
+      const closeSpy = vi.spyOn(mockAudioContext, 'close');
+
+      expect((sampleSource as any).audioContext).toBe(getSharedAudioContext());
+      await sampleSource.dispose();
+
+      expect(closeSpy).not.toHaveBeenCalled();
     });
   });
 

@@ -3,6 +3,8 @@ import { ITickEvent } from '../interfaces/ITickEvent';
 import { MetronomeConfig, AccentLevel } from '../types/MetronomeTypes';
 
 import { BaseOutputSource } from './BaseOutputSource';
+import { ScheduledVoices } from './ScheduledVoices';
+import { getSharedAudioContext } from './sharedAudioContext';
 
 interface WebAudioConfig {
   volume?: number;
@@ -19,6 +21,7 @@ interface WebAudioConfig {
 export class WebAudioSource extends BaseOutputSource {
   private audioContext: AudioContext | null = null;
   private gainNode: GainNode | null = null;
+  private voices = new ScheduledVoices();
   private clickBuffer: AudioBuffer | null = null;
   private accentedClickBuffer: AudioBuffer | null = null;
   private audioConfig: WebAudioConfig;
@@ -37,25 +40,15 @@ export class WebAudioSource extends BaseOutputSource {
 
   protected async initializeImpl(_config: OutputSourceConfig): Promise<void> {
     try {
-      // Create audio context
-      this.audioContext = new AudioContext();
-
-      // Create gain node for volume control
-      this.gainNode = this.audioContext.createGain();
-      this.gainNode.connect(this.audioContext.destination);
-
-      // Set initial volume and mute state
-      this.setVolume(this.audioConfig.volume || 1.0);
-      this.setMuted(this.audioConfig.muted || false);
+      this.ensureOutput();
 
       // Create click buffers
       this.clickBuffer = await this.makeClick(false);
       this.accentedClickBuffer = await this.makeClick(true);
 
       // Log latency information
-      const baseLatency = this.audioContext.baseLatency || 0;
-      const outputLatency =
-        (this.audioContext as AudioContext & { outputLatency?: number }).outputLatency || 0;
+      const baseLatency = this.audioContext?.baseLatency || 0;
+      const outputLatency = this.audioContext?.outputLatency || 0;
       const totalLatency = baseLatency + outputLatency;
 
       console.log(
@@ -164,16 +157,34 @@ export class WebAudioSource extends BaseOutputSource {
   }
 
   protected async disposeImpl(): Promise<void> {
-    if (this.audioContext) {
-      await this.audioContext.close();
-      this.audioContext = null;
-    }
+    // The context is shared, so the engine closes it
+    this.cancelPending();
+    this.gainNode?.disconnect?.();
+    this.audioContext = null;
     this.gainNode = null;
     this.clickBuffer = null;
     this.accentedClickBuffer = null;
   }
 
+  /** Connects this source to the shared clock, again if that context was replaced. */
+  private ensureOutput(): void {
+    const context = getSharedAudioContext();
+    if (this.audioContext === context && this.gainNode) return;
+
+    this.audioContext = context;
+    this.gainNode = context.createGain();
+    this.gainNode.connect(context.destination);
+    this.voices.clear();
+    this.setVolume(this.audioConfig.volume ?? 1.0);
+    this.setMuted(this.audioConfig.muted || false);
+  }
+
+  cancelPending(): void {
+    if (this.audioContext) this.voices.cancelAfter(this.audioContext.currentTime);
+  }
+
   protected async processTickImpl(event: ITickEvent): Promise<void> {
+    this.ensureOutput();
     if (!this.audioContext || !this.gainNode || !this._isEnabled) {
       return;
     }
@@ -213,6 +224,8 @@ export class WebAudioSource extends BaseOutputSource {
     const currentTime = this.audioContext.currentTime;
     const scheduledTime = Math.max(currentTime, time);
     source.start(scheduledTime);
+    this.voices.add(source, scheduledTime);
+    source.onended = () => this.voices.remove(source);
   }
 
   protected async updateConfigImpl(config: MetronomeConfig): Promise<void> {

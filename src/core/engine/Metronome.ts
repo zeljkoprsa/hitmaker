@@ -8,6 +8,7 @@ import { logger } from '../../utils/logger';
 import { IOutputSource } from '../interfaces/IOutputSource';
 import { ITickEvent } from '../interfaces/ITickEvent';
 import { OutputSourceRegistry } from '../output/OutputSourceRegistry';
+import { closeSharedAudioContext, getSharedAudioContext } from '../output/sharedAudioContext';
 import {
   TimeSignature,
   SubdivisionType,
@@ -18,6 +19,13 @@ import {
 import { getDefaultAccentPattern } from '../utils/timeSignatureUtils';
 export type { MetronomeConfig, MetronomeState };
 
+/** Gap between pressing Start and the first beat. A click asked for "now" is
+ *  already late by the time the audio device picks it up. */
+const START_DELAY = 0.06; // seconds
+
+/** A state change reaches the screen about one frame after it is made. */
+const DISPLAY_LEAD = 0.016; // seconds
+
 export class Metronome {
   private audioContext: AudioContext | null = null;
   private nextNoteTime: number = 0;
@@ -26,7 +34,7 @@ export class Metronome {
   private currentMeasure: number = 1;
   private playing: boolean = false;
   private lookahead: number = 25.0; // milliseconds
-  private scheduleAheadTime: number = 0.1; // seconds
+  private scheduleAheadTime: number = 0.2; // seconds
   private lastTickTime: number = 0;
 
   // Audio output source registry
@@ -43,6 +51,10 @@ export class Metronome {
   };
 
   private tickCallbacks: Set<(event: ITickEvent) => void> = new Set();
+  private beatHeardCallbacks: Set<(event: ITickEvent) => void> = new Set();
+  /** Beats scheduled but not heard yet, oldest first */
+  private unheardBeats: ITickEvent[] = [];
+  private frameID: number | null = null;
   private errorHandlers: Set<(error: Error) => void> = new Set();
   private subscribers: Set<() => void> = new Set();
 
@@ -53,8 +65,7 @@ export class Metronome {
 
     // Create audio context immediately if possible, but don't fail if we can't (browser policy)
     try {
-      this.audioContext = new AudioContext();
-      this.setupAudioContextListeners();
+      this.ensureAudioContext();
     } catch (e) {
       logger.warn('Could not create AudioContext in constructor:', e);
     }
@@ -62,6 +73,14 @@ export class Metronome {
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.handleVisibilityChange);
     }
+  }
+
+  /** Points the engine at the shared clock, replacing a context that was closed. */
+  private ensureAudioContext(): void {
+    const context = getSharedAudioContext();
+    if (this.audioContext === context) return;
+    this.audioContext = context;
+    this.setupAudioContextListeners();
   }
 
   private setupAudioContextListeners() {
@@ -130,20 +149,10 @@ export class Metronome {
       };
 
       // Create audio context for timing purposes
-      if (!this.audioContext) {
-        try {
-          const AudioContextClass =
-            window.AudioContext ||
-            (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-          if (AudioContextClass) {
-            this.audioContext = new AudioContextClass();
-            this.setupAudioContextListeners();
-          } else {
-            logger.error('Browser does not support Web Audio API');
-          }
-        } catch (e) {
-          logger.error('Failed to create AudioContext during initialization:', e);
-        }
+      try {
+        this.ensureAudioContext();
+      } catch (e) {
+        logger.error('Failed to create AudioContext during initialization:', e);
       }
 
       // Initialize the WebAudioSource through the registry
@@ -273,6 +282,8 @@ export class Metronome {
       }
     });
 
+    this.queueUnheardBeat(tickEvent);
+
     // Save last tick time
     this.lastTickTime = time;
 
@@ -355,19 +366,11 @@ export class Metronome {
     if (this.playing) return;
 
     try {
-      if (!this.audioContext) {
-        // Try to create AudioContext lazily (e.g. inside user gesture)
-        try {
-          const AudioContextClass =
-            window.AudioContext ||
-            (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-          if (AudioContextClass) {
-            this.audioContext = new AudioContextClass();
-            this.setupAudioContextListeners();
-          }
-        } catch (e) {
-          logger.warn('Failed to lazy-initialize AudioContext:', e);
-        }
+      // Create the AudioContext lazily if needed (e.g. inside user gesture)
+      try {
+        this.ensureAudioContext();
+      } catch (e) {
+        logger.warn('Failed to lazy-initialize AudioContext:', e);
       }
 
       if (!this.audioContext) {
@@ -383,8 +386,7 @@ export class Metronome {
       this.currentBeat = 0;
       this.currentMeasure = 1;
 
-      // Start scheduling from now
-      this.nextNoteTime = this.audioContext.currentTime;
+      this.nextNoteTime = this.audioContext.currentTime + START_DELAY;
 
       // Set playing to true before starting the scheduler
       this.playing = true;
@@ -416,6 +418,15 @@ export class Metronome {
       if (this.timerID !== null) {
         clearTimeout(this.timerID);
         this.timerID = null;
+      }
+
+      // Clicks are handed over ahead of time, so take back the ones still to come
+      this.outputRegistry.getActiveSource()?.cancelPending?.();
+      this.audioSource?.cancelPending?.();
+      this.unheardBeats = [];
+      if (this.frameID !== null) {
+        cancelAnimationFrame(this.frameID);
+        this.frameID = null;
       }
 
       // Reset the beat counter for next start
@@ -520,8 +531,75 @@ export class Metronome {
     this.notifyChange();
   }
 
+  /** Holds a beat back until it is heard, for anything that shows it on screen. */
+  private queueUnheardBeat(event: ITickEvent): void {
+    if (!this.playing || this.beatHeardCallbacks.size === 0) return;
+
+    // Frames stop while the page is hidden, so drop beats that have long passed
+    const cutoff = event.timestamp - 5;
+    while (this.unheardBeats.length > 0 && this.unheardBeats[0].timestamp < cutoff) {
+      this.unheardBeats.shift();
+    }
+
+    this.unheardBeats.push(event);
+    if (this.frameID === null) {
+      this.frameID = requestAnimationFrame(this.reportHeardBeats);
+    }
+  }
+
+  private reportHeardBeats = (): void => {
+    this.frameID = null;
+
+    const heardUntil = this.getHeardTime() + DISPLAY_LEAD;
+    let latest: ITickEvent | undefined;
+    while (this.unheardBeats.length > 0 && this.unheardBeats[0].timestamp <= heardUntil) {
+      latest = this.unheardBeats.shift();
+    }
+
+    if (latest) {
+      const event = latest;
+      this.beatHeardCallbacks.forEach(callback => {
+        try {
+          callback(event);
+        } catch (error) {
+          logger.error('Error in beat heard callback:', error);
+        }
+      });
+    }
+
+    if (this.playing && this.unheardBeats.length > 0) {
+      this.frameID = requestAnimationFrame(this.reportHeardBeats);
+    }
+  };
+
+  /** The point on the audio clock that is leaving the speakers right now. */
+  private getHeardTime(): number {
+    const context = this.audioContext;
+    if (!context) return 0;
+
+    const estimate = context.currentTime - (context.outputLatency || context.baseLatency || 0);
+    const output = context.getOutputTimestamp?.();
+    if (!output?.performanceTime || output.contextTime === undefined) return estimate;
+
+    const heard = output.contextTime + (performance.now() - output.performanceTime) / 1000;
+    // Some browsers report nonsense here, notably right after a resume
+    return Math.abs(heard - estimate) < 0.5 ? heard : estimate;
+  }
+
   /**
-   * Registers a callback for tick events
+   * Registers a callback for main beats, called as each one is heard rather
+   * than when it is scheduled. Use this for anything the player sees.
+   */
+  onBeatHeard(callback: (event: ITickEvent) => void): () => void {
+    this.beatHeardCallbacks.add(callback);
+    return () => {
+      this.beatHeardCallbacks.delete(callback);
+    };
+  }
+
+  /**
+   * Registers a callback for tick events, called when they are scheduled,
+   * which is ahead of when they are heard
    */
   onTick(callback: (event: ITickEvent) => void): () => void {
     this.tickCallbacks.add(callback);
@@ -586,8 +664,8 @@ export class Metronome {
     // Close audio context
     if (this.audioContext) {
       this.audioContext.onstatechange = null;
-      await this.audioContext.close();
       this.audioContext = null;
+      await closeSharedAudioContext();
     }
 
     // Do not clear subscribers or callbacks manually here.

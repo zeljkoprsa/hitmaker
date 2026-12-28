@@ -5,8 +5,12 @@ import { MetronomeConfig, AccentLevel } from '../types/MetronomeTypes';
 import { getSoundById } from '../types/SoundTypes';
 
 import { BaseOutputSource } from './BaseOutputSource';
+import { ScheduledVoices } from './ScheduledVoices';
+import { getSharedAudioContext } from './sharedAudioContext';
 
-// ... (existing imports/interface)
+/** Waits before each new attempt at loading a sample, in milliseconds */
+const LOAD_RETRY_DELAYS = [250, 1000];
+
 interface SampleAudioConfig {
   volume?: number;
   muted?: boolean;
@@ -20,6 +24,7 @@ interface SampleAudioConfig {
 export class SampleAudioSource extends BaseOutputSource {
   private audioContext: AudioContext | null = null;
   private gainNode: GainNode | null = null;
+  private voices = new ScheduledVoices();
   private sampleBuffers: Map<string, AudioBuffer> = new Map();
   private currentSoundId: string = 'metronome-quartz';
   private isLoading: boolean = false;
@@ -46,16 +51,7 @@ export class SampleAudioSource extends BaseOutputSource {
 
   protected async initializeImpl(_config: OutputSourceConfig): Promise<void> {
     try {
-      // Create audio context
-      this.audioContext = new AudioContext();
-
-      // Create gain node for volume control
-      this.gainNode = this.audioContext.createGain();
-      this.gainNode.connect(this.audioContext.destination);
-
-      // Set initial volume and mute state
-      this.setVolume(this.audioConfig.volume || 1.0);
-      this.setMuted(this.audioConfig.muted || false);
+      this.ensureOutput();
 
       // Set initial sound
       if (this.audioConfig.soundId) {
@@ -63,9 +59,8 @@ export class SampleAudioSource extends BaseOutputSource {
       }
 
       // Log latency information
-      const baseLatency = this.audioContext.baseLatency || 0;
-      const outputLatency =
-        (this.audioContext as AudioContext & { outputLatency?: number }).outputLatency || 0;
+      const baseLatency = this.audioContext?.baseLatency || 0;
+      const outputLatency = this.audioContext?.outputLatency || 0;
       const totalLatency = baseLatency + outputLatency;
 
       logger.info(
@@ -99,19 +94,7 @@ export class SampleAudioSource extends BaseOutputSource {
         throw new Error(`Sample sound ${soundId} is missing sample paths`);
       }
 
-      // Initialize audio context if it doesn't exist
-      if (!this.audioContext) {
-        logger.debug('Creating new AudioContext');
-        this.audioContext = new AudioContext();
-
-        // Create gain node for volume control
-        this.gainNode = this.audioContext.createGain();
-        this.gainNode.connect(this.audioContext.destination);
-
-        // Set initial volume and mute state
-        this.setVolume(this.audioConfig.volume || 1.0);
-        this.setMuted(this.audioConfig.muted || false);
-      }
+      this.ensureOutput();
 
       // Load the samples if they're not already cached
       if (!this.sampleBuffers.has(sound.highSample)) {
@@ -136,41 +119,35 @@ export class SampleAudioSource extends BaseOutputSource {
   }
 
   /**
-   * Load an audio sample from a URL
-   * @param url URL of the sample to load
-   * @returns AudioBuffer containing the decoded audio data
+   * Load an audio sample from a URL, retrying if it fails.
+   * Throws when it cannot be loaded: a silent stand-in would drop beats, while
+   * an error keeps the previous sound or the built-in click playing.
    */
   private async loadSample(url: string): Promise<AudioBuffer> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.fetchSample(url);
+      } catch (error) {
+        if (attempt >= LOAD_RETRY_DELAYS.length) throw error;
+        logger.warn(`Retrying sample ${url}:`, error);
+        await new Promise(resolve => setTimeout(resolve, LOAD_RETRY_DELAYS[attempt]));
+      }
+    }
+  }
+
+  private async fetchSample(url: string): Promise<AudioBuffer> {
     if (!this.audioContext) {
       throw new Error('AudioContext not initialized');
     }
 
-    try {
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`Failed to load sample: ${url}`);
-      }
-
-      const arrayBuffer = await response.arrayBuffer();
-      let audioBuffer: AudioBuffer;
-      try {
-        audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer);
-      } catch (decodeError) {
-        logger.warn(`Failed to decode audio data for ${url}:`, decodeError);
-        // Create an empty silent buffer as fallback
-        audioBuffer = this.audioContext.createBuffer(1, 1, 44100);
-      }
-
-      // Apply mobile optimization if needed
-      return this.isMobile ? this.optimizeBufferForMobile(audioBuffer) : audioBuffer;
-    } catch (error) {
-      console.error(`Error loading sample ${url}:`, error);
-      // Return silent buffer on fetch or other errors to prevent crash
-      return (
-        this.audioContext?.createBuffer(1, 1, 44100) ||
-        new AudioBuffer({ length: 1, sampleRate: 44100 })
-      );
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`Failed to load sample: ${url}`);
     }
+
+    const audioBuffer = await this.audioContext.decodeAudioData(await response.arrayBuffer());
+    // Apply mobile optimization if needed
+    return this.isMobile ? this.optimizeBufferForMobile(audioBuffer) : audioBuffer;
   }
 
   /**
@@ -225,16 +202,34 @@ export class SampleAudioSource extends BaseOutputSource {
   }
 
   protected async disposeImpl(): Promise<void> {
-    if (this.audioContext) {
-      await this.audioContext.close();
-      this.audioContext = null;
-    }
+    // The context is shared, so the engine closes it
+    this.cancelPending();
+    this.gainNode?.disconnect?.();
+    this.audioContext = null;
     this.gainNode = null;
-    this.lastSource = null;
     this.sampleBuffers.clear();
   }
 
+  /** Connects this source to the shared clock, again if that context was replaced. */
+  private ensureOutput(): void {
+    const context = getSharedAudioContext();
+    if (this.audioContext === context && this.gainNode) return;
+
+    this.audioContext = context;
+    this.gainNode = context.createGain();
+    this.gainNode.connect(context.destination);
+    this.voices.clear();
+    this.setVolume(this.audioConfig.volume ?? 1.0);
+    this.setMuted(this.audioConfig.muted || false);
+  }
+
+  cancelPending(): void {
+    if (this.audioContext) this.voices.cancelAfter(this.audioContext.currentTime);
+    this.lastSource = null;
+  }
+
   protected async processTickImpl(event: ITickEvent): Promise<void> {
+    this.ensureOutput();
     if (!this.audioContext || !this.gainNode || !this._isEnabled) {
       logger.debug('Skipping tick - audioContext, gainNode, or enabled state issue');
       return;
@@ -340,8 +335,10 @@ export class SampleAudioSource extends BaseOutputSource {
 
       source.start(scheduledTime);
       this.lastSource = source;
+      this.voices.add(source, scheduledTime);
 
       source.onended = () => {
+        this.voices.remove(source);
         if (this.lastSource === source) this.lastSource = null;
       };
     } catch (error) {
