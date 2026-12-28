@@ -219,6 +219,7 @@ export class SampleAudioSource extends BaseOutputSource {
     this.gainNode = context.createGain();
     this.gainNode.connect(context.destination);
     this.voices.clear();
+    this.lastSource = null;
     this.setVolume(this.audioConfig.volume ?? 1.0);
     this.setMuted(this.audioConfig.muted || false);
   }
@@ -236,9 +237,10 @@ export class SampleAudioSource extends BaseOutputSource {
     }
 
     // Resume audio context if it's suspended
+    // Not awaited: a click held back here could play on a later context
     if (this.audioContext.state === 'suspended') {
       logger.debug('Resuming suspended audio context');
-      await this.audioContext.resume();
+      this.audioContext.resume().catch(e => logger.warn('Could not resume audio context:', e));
     }
 
     // Handle AccentLevel Logic

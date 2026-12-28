@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger';
 import { OutputSourceConfig } from '../interfaces/IOutputSource';
 import { ITickEvent } from '../interfaces/ITickEvent';
 import { MetronomeConfig, AccentLevel } from '../types/MetronomeTypes';
@@ -190,8 +191,9 @@ export class WebAudioSource extends BaseOutputSource {
     }
 
     // Resume audio context if it's suspended
+    // Not awaited: a click held back here could play on a later context
     if (this.audioContext.state === 'suspended') {
-      await this.audioContext.resume();
+      this.audioContext.resume().catch(e => logger.warn('Could not resume audio context:', e));
     }
 
     // Handle AccentLevel Logic
