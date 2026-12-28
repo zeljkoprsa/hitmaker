@@ -236,6 +236,12 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     applyBlock(activeSession.blocks[nextIndex]);
   }, [activeSession, currentBlockIndex, applyBlock, isPlaying, togglePlay, showToast, addEntry]);
 
+  // The block clock the last auto-advance fired for. Stopping the click
+  // re-renders before the run's own state updates land, which re-arms the
+  // timer on the block that just ended. Without this it would fire twice,
+  // logging the run twice or skipping a block.
+  const autoAdvancedRef = useRef<Date | null>(null);
+
   // Coach auto-advance: typed do/break blocks call time when their clock
   // hits zero. Classic (untyped) blocks keep the overtime display and manual
   // Next — Workouts are untouched. Pausing clears the timer; resuming shifts
@@ -245,7 +251,14 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const block = activeSession.blocks[currentBlockIndex];
     if (!blockAutoAdvances(block)) return;
     const endMs = blockStartedAt.getTime() + block.durationMinutes * 60_000;
-    const id = setTimeout(() => advanceBlock(), Math.max(0, endMs - Date.now()));
+    const id = setTimeout(
+      () => {
+        if (autoAdvancedRef.current === blockStartedAt) return;
+        autoAdvancedRef.current = blockStartedAt;
+        advanceBlock();
+      },
+      Math.max(0, endMs - Date.now())
+    );
     return () => clearTimeout(id);
   }, [sessionPhase, activeSession, currentBlockIndex, blockStartedAt, advanceBlock]);
 
