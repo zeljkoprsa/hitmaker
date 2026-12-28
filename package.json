@@ -3,77 +3,67 @@
   "description": "Metronome app for musicians",
   "version": "0.2.0-alpha.1",
   "private": true,
-  "homepage": ".",
   "dependencies": {
-    "@craco/craco": "^7.1.0",
     "@emotion/react": "^11.13.3",
     "@emotion/styled": "^11.13.0",
-    "@supabase/auth-helpers-react": "^0.15.0",
     "@supabase/supabase-js": "^2.90.1",
-    "@testing-library/jest-dom": "^5.17.0",
-    "@testing-library/react": "^14.0.0",
-    "@testing-library/user-event": "^14.4.3",
-    "@types/jest": "^27.5.2",
-    "@types/react": "^18.2.14",
-    "@types/react-dom": "^18.2.6",
+    "events": "^3.3.0",
     "framer-motion": "^11.11.9",
     "posthog-js": "^1.248.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^7.13.1",
-    "react-scripts": "5.0.1",
-    "typescript": "^4.9.5",
-    "web-vitals": "^2.1.4"
+    "react-router-dom": "^7.13.1"
   },
   "scripts": {
-    "dev": "craco start",
-    "start": "PORT=3000 craco start",
-    "start:auth": "PORT=3001 REACT_APP_BYPASS_AUTH=false craco start",
-    "start:network": "HOST=0.0.0.0 craco start",
-    "build": "craco build",
-    "test": "craco test",
-    "eject": "craco eject",
+    "dev": "vite",
+    "start": "vite",
+    "start:auth": "REACT_APP_BYPASS_AUTH=false vite --port 3001",
+    "start:network": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest",
     "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json,css,scss}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,json,css,scss}\"",
     "lint": "eslint \"src/**/*.{ts,tsx,js,jsx}\"",
     "lint:fix": "eslint \"src/**/*.{ts,tsx,js,jsx}\" --fix",
-    "clean": "rm -rf .turbo node_modules build"
-  },
-  "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ]
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
+    "clean": "rm -rf node_modules build"
   },
   "devDependencies": {
-    "@babel/plugin-proposal-private-property-in-object": "^7.21.11",
     "@emotion/eslint-plugin": "^11.12.0",
+    "@testing-library/jest-dom": "^6.0.0",
+    "@testing-library/react": "^14.0.0",
+    "@testing-library/user-event": "^14.4.3",
     "@types/node": "^22.7.5",
+    "@types/react": "^18.2.14",
+    "@types/react-dom": "^18.2.6",
     "@typescript-eslint/eslint-plugin": "^8.17.0",
     "@typescript-eslint/parser": "^8.17.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "eslint": "^8.57.1",
     "eslint-config-prettier": "^9.1.0",
     "eslint-import-resolver-typescript": "^3.6.3",
-    "eslint-plugin-emotion": "^11.0.0",
     "eslint-plugin-import": "^2.31.0",
     "eslint-plugin-prettier": "^5.2.1",
     "eslint-plugin-react": "^7.37.2",
     "eslint-plugin-react-hooks": "^5.0.0",
-    "jest-environment-jsdom": "^29.7.0",
-    "prettier": "^3.4.1",
-    "ts-jest": "^29.2.5",
-    "webpack": "^5.95.0",
-    "webpack-bundle-analyzer": "^4.10.2"
+    "jsdom": "^27.4.0",
+    "prettier": "~3.7.4",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^4.1.12",
+    "workbox-core": "^7.4.1",
+    "workbox-expiration": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1",
+    "workbox-strategies": "^7.4.1"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.17"
+    }
   }
 }

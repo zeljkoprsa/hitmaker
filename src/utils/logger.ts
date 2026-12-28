@@ -13,9 +13,9 @@ class Logger {
   private minLevel: LogLevel;
 
   constructor() {
-    this.isProduction = process.env.NODE_ENV === 'production';
+    this.isProduction = import.meta.env.PROD;
     this.minLevel = this.isProduction
-      ? (process.env.REACT_APP_LOG_LEVEL as LogLevel) || 'warn'
+      ? (import.meta.env.REACT_APP_LOG_LEVEL as LogLevel) || 'warn'
       : 'debug';
   }
 

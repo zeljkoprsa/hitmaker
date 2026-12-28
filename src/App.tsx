@@ -28,7 +28,7 @@ import { ToastProvider } from './context/ToastContext';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import PrivacyPage from './pages/PrivacyPage';
 import TermsPage from './pages/TermsPage';
-import './App.module.css';
+import './App.css';
 import { theme } from './styles/theme';
 import './styles/fonts.css';
 import './styles/variables.css';

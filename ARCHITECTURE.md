@@ -47,7 +47,7 @@ Hitmaker is a professional-grade metronome application built with React and the 
     - `src/dev` contains documentation for a previous monorepo structure that no longer exists.
 
 ## Tech Stack
-- **Framework**: React 18 (Create React App / CRACO)
+- **Framework**: React 18, built with Vite and tested with Vitest
 - **Language**: TypeScript
 - **Audio**: Web Audio API (Native, no Tone.js)
 - **Styling**: CSS Modules / Emotion

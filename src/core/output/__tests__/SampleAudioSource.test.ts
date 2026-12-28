@@ -20,15 +20,15 @@ class MockAudioContext {
 
   createGain() {
     return {
-      connect: jest.fn(),
+      connect: vi.fn(),
       gain: { value: 1 },
     };
   }
 
   createBufferSource() {
     return {
-      connect: jest.fn(),
-      start: jest.fn(),
+      connect: vi.fn(),
+      start: vi.fn(),
       buffer: null,
       onended: null,
     };
@@ -69,14 +69,16 @@ describe('SampleAudioSource', () => {
 
   beforeEach(() => {
     // Reset mocks
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     // Create mock audio context
     mockAudioContext = new MockAudioContext();
-    (global as any).AudioContext = jest.fn().mockImplementation(() => mockAudioContext);
+    (global as any).AudioContext = vi.fn(function () {
+      return mockAudioContext;
+    });
 
     // Mock fetch for loading audio samples
-    jest.spyOn(global, 'fetch').mockResolvedValue({
+    vi.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
       arrayBuffer: () => Promise.resolve(new ArrayBuffer(1000)),
     } as Response);
@@ -120,7 +122,7 @@ describe('SampleAudioSource', () => {
 
     it('should handle initialization errors', async () => {
       // Make AudioContext throw an error
-      (global as any).AudioContext = jest.fn().mockImplementation(() => {
+      (global as any).AudioContext = vi.fn(function () {
         throw new Error('AudioContext initialization failed');
       });
 
@@ -203,7 +205,7 @@ describe('SampleAudioSource', () => {
       };
 
       // Spy on the playClick method
-      const playClickSpy = jest.spyOn(sampleSource as any, 'playClick');
+      const playClickSpy = vi.spyOn(sampleSource as any, 'playClick');
 
       await sampleSource.processTick(tickEvent);
 
@@ -225,7 +227,7 @@ describe('SampleAudioSource', () => {
       };
 
       // Spy on the playClick method
-      const playClickSpy = jest.spyOn(sampleSource as any, 'playClick');
+      const playClickSpy = vi.spyOn(sampleSource as any, 'playClick');
 
       await sampleSource.processTick(tickEvent);
 
@@ -250,7 +252,7 @@ describe('SampleAudioSource', () => {
       };
 
       // Spy on the playClick method
-      const playClickSpy = jest.spyOn(sampleSource as any, 'playClick');
+      const playClickSpy = vi.spyOn(sampleSource as any, 'playClick');
 
       await sampleSource.processTick(tickEvent);
 
@@ -278,7 +280,7 @@ describe('SampleAudioSource', () => {
       };
 
       // Spy on the resume method
-      const resumeSpy = jest.spyOn(mockAudioContext, 'resume');
+      const resumeSpy = vi.spyOn(mockAudioContext, 'resume');
 
       await sampleSource.processTick(tickEvent);
 

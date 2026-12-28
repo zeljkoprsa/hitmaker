@@ -113,6 +113,7 @@ src/
 - Time signature options limited to common patterns (4/4, 3/4, 6/8, etc.)
 
 ## Development Notes
+- Built with Vite, tested with Vitest. Browser environment variables start with `REACT_APP_` and are read from `import.meta.env`
 - Use `npm run build` to verify compilation (watch for bundle size changes)
 - Test on actual mobile devices when possible (viewport behavior differs)
-- Keep bundle size minimal - current main.js ~26KB gzipped
+- Keep bundle size minimal - about 60KB gzipped of app code plus 280KB of libraries

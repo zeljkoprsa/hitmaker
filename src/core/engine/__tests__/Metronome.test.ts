@@ -8,9 +8,9 @@ import { AccentLevel } from '../../types/MetronomeTypes';
 import { Metronome } from '../Metronome';
 
 // Mock OutputSourceRegistry
-jest.mock('../../output/OutputSourceRegistry', () => ({
+vi.mock('../../output/OutputSourceRegistry', () => ({
   OutputSourceRegistry: {
-    getInstance: jest.fn(),
+    getInstance: vi.fn(),
   },
 }));
 
@@ -22,16 +22,16 @@ class MockAudioContext {
 
   createGain() {
     return {
-      connect: jest.fn(),
+      connect: vi.fn(),
       gain: { value: 1 },
     };
   }
 
   createOscillator() {
     return {
-      connect: jest.fn(),
-      start: jest.fn(),
-      stop: jest.fn(),
+      connect: vi.fn(),
+      start: vi.fn(),
+      stop: vi.fn(),
       frequency: { value: 440 },
     };
   }
@@ -68,36 +68,40 @@ describe('Metronome', () => {
 
   beforeEach(() => {
     // Reset mocks
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     // Create mock audio context
     mockAudioContext = new MockAudioContext();
-    (global as any).AudioContext = jest.fn().mockImplementation(() => mockAudioContext);
+    (global as any).AudioContext = vi.fn(function () {
+      return mockAudioContext;
+    });
 
     // Set up mock registry and audio source
     mockAudioSource = {
       id: 'primary-audio',
       type: 'webAudio',
       isEnabled: true,
-      processTick: jest.fn().mockResolvedValue(undefined),
-      onError: jest.fn(),
-      setEnabled: jest.fn(),
-      initialize: jest.fn().mockResolvedValue(undefined),
-      dispose: jest.fn().mockResolvedValue(undefined),
-      updateConfig: jest.fn().mockResolvedValue(undefined),
+      processTick: vi.fn().mockResolvedValue(undefined),
+      onError: vi.fn(),
+      setEnabled: vi.fn(),
+      initialize: vi.fn().mockResolvedValue(undefined),
+      dispose: vi.fn().mockResolvedValue(undefined),
+      updateConfig: vi.fn().mockResolvedValue(undefined),
     };
 
     mockRegistryInstance = {
-      createSource: jest.fn().mockResolvedValue(mockAudioSource),
-      getActiveSource: jest.fn().mockReturnValue(mockAudioSource),
-      updateConfig: jest.fn().mockResolvedValue(undefined),
-      removeSource: jest.fn().mockResolvedValue(undefined),
-      setActiveSource: jest.fn(),
-      registerFactory: jest.fn(),
+      createSource: vi.fn().mockResolvedValue(mockAudioSource),
+      getActiveSource: vi.fn().mockReturnValue(mockAudioSource),
+      updateConfig: vi.fn().mockResolvedValue(undefined),
+      removeSource: vi.fn().mockResolvedValue(undefined),
+      setActiveSource: vi.fn(),
+      registerFactory: vi.fn(),
     };
 
     // Setup the static getInstance mock
-    (OutputSourceRegistry.getInstance as jest.Mock).mockReturnValue(mockRegistryInstance);
+    (OutputSourceRegistry.getInstance as ReturnType<typeof vi.fn>).mockReturnValue(
+      mockRegistryInstance
+    );
 
     // Create new metronome instance
     metronome = new Metronome();
@@ -251,7 +255,7 @@ describe('Metronome', () => {
     });
 
     it('should notify tick callbacks', async () => {
-      const tickCallback = jest.fn();
+      const tickCallback = vi.fn();
       metronome.onTick(tickCallback);
 
       // Simulate a tick
@@ -281,7 +285,7 @@ describe('Metronome', () => {
     });
 
     it('should notify error handlers', () => {
-      const errorHandler = jest.fn();
+      const errorHandler = vi.fn();
       metronome.onError(errorHandler);
 
       const error = new Error('Test error');
@@ -291,7 +295,7 @@ describe('Metronome', () => {
     });
 
     it('should handle errors during tick processing', async () => {
-      const errorHandler = jest.fn();
+      const errorHandler = vi.fn();
       metronome.onError(errorHandler);
 
       // Make processTick throw an error

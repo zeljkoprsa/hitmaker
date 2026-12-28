@@ -2,7 +2,7 @@
  * Base interface for all audio sources (metronome clicks, MIDI inputs, audio files)
  */
 
-import type { AudioEventType, AudioEventCallback } from 'core/interfaces/AudioEvents';
+import type { AudioEventType, AudioEventCallback } from './AudioEvents';
 
 export interface IAudioSource<
   TEventType extends string = AudioEventType,

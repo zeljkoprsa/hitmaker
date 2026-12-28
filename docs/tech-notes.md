@@ -235,7 +235,7 @@
 
 # Testing Framework:
 
-- **Jest**
+- **Vitest**
 - **React Testing Library**
 - **Web Audio API mocks**
 
@@ -260,7 +260,7 @@
 # Development Tooling:
 
 ESLint
-Webpack 5
+Vite
 TypeScript compiler
 
 # Cline

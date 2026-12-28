@@ -51,7 +51,7 @@ A modern, minimal metronome built to help musicians practice with precision timi
 
 ### Prerequisites
 
-- Node.js (version 16 or later recommended)
+- Node.js 22.12 or later (24 recommended, the version Vercel uses)
 - npm (version 8 or later recommended)
 
 ### Installation
@@ -102,8 +102,9 @@ The project follows a feature-based organization with TypeScript:
 ## Development
 
 - `npm start`: Runs the app in development mode
-- `npm test`: Launches the test runner
-- `npm run build`: Builds the app for production
+- `npm test`: Launches the test runner (Vitest)
+- `npm run build`: Type-checks and builds the app for production into `build/`
+- `npm run preview`: Serves the production build locally
 - `npm run format`: Format code with Prettier
 - `npm run lint`: Run ESLint to check code quality
 
