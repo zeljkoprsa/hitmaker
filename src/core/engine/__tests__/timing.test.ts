@@ -267,6 +267,65 @@ describe('timing', () => {
     expect(heard()).toHaveLength(4);
   });
 
+  describe('pause and play from outside the page', () => {
+    const commands: string[] = [];
+    beforeEach(() => {
+      commands.length = 0;
+      // As the app does: follow the command
+      metronome.onSystemPlayback(command => {
+        commands.push(command);
+        if (command === 'pause') metronome.stop();
+        else metronome.start();
+      });
+    });
+    /** The lock screen acts on the context itself, not through the page. */
+    const pressPause = () => contexts[0].interrupt('suspended', true);
+    const pressPlay = async () => {
+      await contexts[0].resume();
+      contexts[0].onstatechange?.();
+      await play(0);
+    };
+
+    it('stays paused, then starts again on beat 1', async () => {
+      await start(120);
+      await play(2.2);
+      pressPause();
+      const before = heard().length;
+      await play(5);
+      expect(metronome.isPlaying()).toBe(false);
+      expect(heard()).toHaveLength(before);
+
+      const beats: number[] = [];
+      metronome.onTick(event => beats.push(event.beatNumber));
+      await pressPlay();
+      expect(metronome.isPlaying()).toBe(true);
+      expect(beats[0]).toBe(1);
+      await play(2);
+      expect(heard()).toHaveLength(before + 4);
+      expect(contexts).toHaveLength(1);
+      expect(commands).toEqual(['pause', 'play']);
+    });
+
+    it('still resumes by itself after an interruption', async () => {
+      await start(120);
+      await play(2);
+      contexts[0].interrupt('interrupted', true);
+      await play(2);
+      expect(metronome.isPlaying()).toBe(true);
+      expect(commands).toEqual([]);
+    });
+
+    it('does not start twice when Start is pressed in the app after a lock screen pause', async () => {
+      await start(120);
+      await play(1);
+      pressPause();
+      await metronome.start();
+      contexts[0].onstatechange?.();
+      expect(commands).toEqual(['pause']);
+      expect(metronome.isPlaying()).toBe(true);
+    });
+  });
+
   it('goes quiet as soon as it is stopped', async () => {
     await start(60, 'sixteenth');
     await play(2.1);

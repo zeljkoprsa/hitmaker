@@ -1,4 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+
+/** BPM change for each press of back or forward on a lock screen or headset */
+const TEMPO_STEP = 5;
 
 interface UseMediaSessionProps {
   isPlaying: boolean;
@@ -35,41 +38,40 @@ export const useMediaSession = ({
     }
   }, [isPlaying]);
 
-  // Set Action Handlers
+  // The buttons read the latest values, so the handlers are set only once.
+  // Taking them away on each change could lose a press.
+  const latest = useRef({ isPlaying, tempo, togglePlay, setTempo });
   useEffect(() => {
-    if ('mediaSession' in navigator) {
-      const handlePlay = () => {
-        if (!isPlaying) togglePlay();
-      };
+    latest.current = { isPlaying, tempo, togglePlay, setTempo };
+  });
 
-      const handlePause = () => {
-        if (isPlaying) togglePlay();
-      };
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return;
 
-      // Play/Pause support
-      navigator.mediaSession.setActionHandler('play', handlePlay);
-      navigator.mediaSession.setActionHandler('pause', handlePause);
-      // 'stop' often maps to pause/reset, but standard is pause for metronome
-      navigator.mediaSession.setActionHandler('stop', handlePause);
+    const pause = () => {
+      if (latest.current.isPlaying) latest.current.togglePlay();
+    };
+    const changeTempo = (step: number) => () => {
+      const { tempo: current, setTempo: set } = latest.current;
+      set?.(Math.max(30, Math.min(500, current + step)));
+    };
+    const handlers: [MediaSessionAction, () => void][] = [
+      [
+        'play',
+        () => {
+          if (!latest.current.isPlaying) latest.current.togglePlay();
+        },
+      ],
+      ['pause', pause],
+      ['stop', pause],
+      ['previoustrack', changeTempo(-TEMPO_STEP)],
+      ['nexttrack', changeTempo(TEMPO_STEP)],
+    ];
 
-      // Optional: Tempo Control via Next/Prev Track
-      if (setTempo) {
-        navigator.mediaSession.setActionHandler('previoustrack', () => {
-          setTempo(Math.max(30, tempo - 5));
-        });
-        navigator.mediaSession.setActionHandler('nexttrack', () => {
-          setTempo(Math.min(500, tempo + 5));
-        });
-      }
-
-      return () => {
-        // Cleanup handlers
-        navigator.mediaSession.setActionHandler('play', null);
-        navigator.mediaSession.setActionHandler('pause', null);
-        navigator.mediaSession.setActionHandler('stop', null);
-        navigator.mediaSession.setActionHandler('previoustrack', null);
-        navigator.mediaSession.setActionHandler('nexttrack', null);
-      };
-    }
-  }, [isPlaying, togglePlay, tempo, setTempo]);
+    handlers.forEach(([action, handler]) =>
+      navigator.mediaSession.setActionHandler(action, handler)
+    );
+    return () =>
+      handlers.forEach(([action]) => navigator.mediaSession.setActionHandler(action, null));
+  }, []);
 };
