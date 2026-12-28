@@ -2,8 +2,8 @@ import { createClient } from '@supabase/supabase-js';
 
 import { parseAuthLink } from '../utils/authLink';
 
-const supabaseUrl = process.env.REACT_APP_SUPABASE_URL || '';
-const supabaseAnonKey = process.env.REACT_APP_SUPABASE_ANON_KEY || '';
+const supabaseUrl = import.meta.env.REACT_APP_SUPABASE_URL || '';
+const supabaseAnonKey = import.meta.env.REACT_APP_SUPABASE_ANON_KEY || '';
 
 /** False when the Supabase settings are missing (e.g. a fresh clone without
  *  .env.local). The app then runs signed out, on local storage only. */

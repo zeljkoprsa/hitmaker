@@ -20,7 +20,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const BYPASS_AUTH = process.env.REACT_APP_BYPASS_AUTH === 'true';
+const BYPASS_AUTH = import.meta.env.REACT_APP_BYPASS_AUTH === 'true';
 
 const mockUser: User = {
   id: 'local-dev-user',

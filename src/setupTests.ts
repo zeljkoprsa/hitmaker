@@ -18,18 +18,18 @@ declare global {
 
 class MockAudioContext implements Partial<AudioContext> {
   state: AudioContextState = 'suspended';
-  resume = jest.fn().mockResolvedValue(undefined);
-  close = jest.fn().mockResolvedValue(undefined);
-  createGain = jest.fn().mockReturnValue({
-    connect: jest.fn(),
+  resume = vi.fn().mockResolvedValue(undefined);
+  close = vi.fn().mockResolvedValue(undefined);
+  createGain = vi.fn().mockReturnValue({
+    connect: vi.fn(),
     gain: {
-      setValueAtTime: jest.fn(),
+      setValueAtTime: vi.fn(),
     },
   });
-  createBufferSource = jest.fn().mockReturnValue({
-    connect: jest.fn(),
-    start: jest.fn(),
-    stop: jest.fn(),
+  createBufferSource = vi.fn().mockReturnValue({
+    connect: vi.fn(),
+    start: vi.fn(),
+    stop: vi.fn(),
   });
 }
 

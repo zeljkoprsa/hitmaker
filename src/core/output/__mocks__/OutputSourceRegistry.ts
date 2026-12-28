@@ -11,29 +11,29 @@ const defaultSource: IOutputSource = {
   isEnabled: true,
 
   // Lifecycle methods
-  initialize: jest.fn().mockResolvedValue(undefined),
-  dispose: jest.fn().mockResolvedValue(undefined),
-  reset: jest.fn().mockResolvedValue(undefined),
+  initialize: vi.fn().mockResolvedValue(undefined),
+  dispose: vi.fn().mockResolvedValue(undefined),
+  reset: vi.fn().mockResolvedValue(undefined),
 
   // Event processing methods
-  processTick: jest.fn().mockResolvedValue(undefined),
-  prepareNextTick: jest.fn().mockResolvedValue(undefined),
+  processTick: vi.fn().mockResolvedValue(undefined),
+  prepareNextTick: vi.fn().mockResolvedValue(undefined),
 
   // Configuration methods
-  updateConfig: jest.fn().mockResolvedValue(undefined),
-  getConfig: jest.fn().mockReturnValue({
+  updateConfig: vi.fn().mockResolvedValue(undefined),
+  getConfig: vi.fn().mockReturnValue({
     id: 'default-audio',
     type: 'audio',
     enabled: true,
   }),
-  setEnabled: jest.fn(),
+  setEnabled: vi.fn(),
 
   // Error handling methods
-  handleError: jest.fn(),
-  onError: jest.fn().mockReturnValue(() => {}),
+  handleError: vi.fn(),
+  onError: vi.fn().mockReturnValue(() => {}),
 
   // State change handling
-  onStateChange: jest.fn().mockReturnValue(() => {}),
+  onStateChange: vi.fn().mockReturnValue(() => {}),
 };
 
 class MockOutputSourceRegistry {
@@ -48,12 +48,12 @@ class MockOutputSourceRegistry {
     this.sources.set('default-audio', defaultSource);
   }
 
-  public createSource = jest.fn().mockImplementation(async (config: OutputSourceConfig) => {
+  public createSource = vi.fn().mockImplementation(async (config: OutputSourceConfig) => {
     const source = {
       ...defaultSource,
       id: config.id,
       type: config.type,
-      getConfig: jest.fn().mockReturnValue(config),
+      getConfig: vi.fn().mockReturnValue(config),
     };
     this.sources.set(config.id, source);
     return source;
@@ -63,7 +63,7 @@ class MockOutputSourceRegistry {
     return this.sources.get(id);
   }
 
-  public processTick = jest.fn().mockImplementation(async (event: ITickEvent) => {
+  public processTick = vi.fn().mockImplementation(async (event: ITickEvent) => {
     try {
       const promises = Array.from(this.sources.values())
         .filter(source => source.isEnabled)
@@ -75,7 +75,7 @@ class MockOutputSourceRegistry {
     }
   });
 
-  public prepareNextTick = jest.fn().mockImplementation(async (time: number) => {
+  public prepareNextTick = vi.fn().mockImplementation(async (time: number) => {
     try {
       const promises = Array.from(this.sources.values())
         .filter(source => source.isEnabled)
@@ -87,7 +87,7 @@ class MockOutputSourceRegistry {
     }
   });
 
-  public updateConfig = jest.fn().mockImplementation(async (config: MetronomeConfig) => {
+  public updateConfig = vi.fn().mockImplementation(async (config: MetronomeConfig) => {
     try {
       const promises = Array.from(this.sources.values())
         .filter(source => source.isEnabled)
@@ -99,7 +99,7 @@ class MockOutputSourceRegistry {
     }
   });
 
-  public dispose = jest.fn().mockImplementation(async () => {
+  public dispose = vi.fn().mockImplementation(async () => {
     const promises = Array.from(this.sources.values()).map(source => source.dispose());
     await Promise.all(promises);
     this.sources.clear();
@@ -113,8 +113,8 @@ class MockOutputSourceRegistry {
     };
   }
 
-  public reset = jest.fn().mockImplementation(() => {
-    jest.clearAllMocks();
+  public reset = vi.fn().mockImplementation(() => {
+    vi.clearAllMocks();
     this.sources = new Map();
     this.errorHandlers.clear();
     // Re-add default audio source after reset
