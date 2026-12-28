@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { XIcon } from '../Sidebar/icons';
 import PreferencesSection from '../Sidebar/sections/PreferencesSection';
 import ProfileSection from '../Sidebar/sections/ProfileSection';
-import SignInView from '../Sidebar/SignInView';
+import SignInView, { AuthView } from '../Sidebar/SignInView';
 
 /**
  * Account & preferences as a slide-over overlay (JAK-50). Settings, not a
@@ -121,9 +121,10 @@ const SignOutBtn = styled.button`
 interface AccountPanelProps {
   open: boolean;
   onClose: () => void;
+  initialAuthView?: AuthView;
 }
 
-export const AccountPanel: React.FC<AccountPanelProps> = ({ open, onClose }) => {
+export const AccountPanel: React.FC<AccountPanelProps> = ({ open, onClose, initialAuthView }) => {
   const { user, signOut } = useAuth();
 
   useEffect(() => {
@@ -164,7 +165,7 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({ open, onClose }) => 
               <PreferencesSection />
             </>
           ) : (
-            <SignInView onClose={onClose} />
+            <SignInView onClose={onClose} initialView={initialAuthView} />
           )}
         </Content>
         {user && (

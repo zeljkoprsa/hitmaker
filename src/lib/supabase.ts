@@ -1,5 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
+import { parseAuthLink } from '../utils/authLink';
+
 const supabaseUrl = process.env.REACT_APP_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.REACT_APP_SUPABASE_ANON_KEY || '';
 
@@ -13,6 +15,9 @@ if (!isSupabaseConfigured) {
       'Sign-in and sync are disabled. See .env.example.'
   );
 }
+
+/** Read before createClient, which consumes and clears the URL fragment. */
+export const initialAuthLink = parseAuthLink(window.location);
 
 // createClient throws on an empty URL, which would take the whole app down
 // at import time, so fall back to an address that never resolves.

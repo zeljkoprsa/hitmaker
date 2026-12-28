@@ -7,6 +7,7 @@ import Metronome from '@features/Metronome/Metronome';
 
 import { AccountPanel } from './components/AccountPanel';
 import { AppNav, ViewType } from './components/AppNav';
+import { ResetPasswordDialog } from './components/Auth/ResetPasswordDialog';
 import { CoachStage } from './components/CoachStage';
 import { GlobalPlaybackControls } from './components/GlobalPlaybackControls';
 import { Header } from './components/Header';
@@ -38,6 +39,7 @@ const AppInner: React.FC = () => {
   // (JAK-50). The metronome is one view among Catalog / Sessions / Journal.
   const [activeView, setActiveView] = useState<ViewType>('metronome');
   const [accountOpen, setAccountOpen] = useState(false);
+  const [authView, setAuthView] = useState<'signin' | 'forgot'>('signin');
   const { sessionPhase, activeSession } = useSession();
   // A guided lesson run takes over center stage (CoachStage) regardless of
   // the selected view — the immersive case of the same swap pattern. Ordinary
@@ -160,7 +162,10 @@ const AppInner: React.FC = () => {
       <AppNav
         activeView={activeView}
         onSetView={setActiveView}
-        onOpenAccount={() => setAccountOpen(true)}
+        onOpenAccount={() => {
+          setAuthView('signin');
+          setAccountOpen(true);
+        }}
         accountActive={accountOpen}
       />
       <main className="stage">
@@ -168,7 +173,17 @@ const AppInner: React.FC = () => {
         <SessionRunner />
       </main>
 
-      <AccountPanel open={accountOpen} onClose={() => setAccountOpen(false)} />
+      <AccountPanel
+        open={accountOpen}
+        onClose={() => setAccountOpen(false)}
+        initialAuthView={authView}
+      />
+      <ResetPasswordDialog
+        onRequestNewLink={() => {
+          setAuthView('forgot');
+          setAccountOpen(true);
+        }}
+      />
       {/* Optional post-run reflection prompt (spec #6) */}
       <ReflectionPrompt />
     </div>

@@ -7,6 +7,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 import * as serviceWorkerRegistration from './serviceWorkerRegistration';
+import { scrubAuthTokens } from './utils/analytics';
 
 const container = document.getElementById('root');
 const root = createRoot(container!);
@@ -29,6 +30,12 @@ root.render(
         options={{
           api_host: process.env.REACT_APP_POSTHOG_HOST || 'https://eu.i.posthog.com',
           capture_exceptions: true,
+          // The privacy policy promises anonymous usage events only
+          disable_session_recording: true,
+          before_send: scrubAuthTokens,
+          // We use no feature flags, and that request would resend the first
+          // URL a visitor opened without going through before_send
+          advanced_disable_flags: true,
           debug: process.env.NODE_ENV === 'development',
         }}
       >
