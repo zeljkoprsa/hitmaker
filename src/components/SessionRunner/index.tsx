@@ -69,6 +69,8 @@ export const SessionRunner: React.FC = () => {
   const totalMin = activeSession.blocks.reduce((s, b) => s + b.durationMinutes, 0);
   const blockCount = activeSession.blocks.length;
   const guided = Boolean(activeSession.guided);
+  // Tempo Trainer: one continuous ramp. The user never has to press anything.
+  const ramp = activeSession.rampSummary;
 
   // --- Preview overlay ---
   if (sessionPhase === 'preview') {
@@ -85,9 +87,9 @@ export const SessionRunner: React.FC = () => {
       <PreviewOverlay>
         <PreviewTitle>{activeSession.name}</PreviewTitle>
         <PreviewMeta>
-          {blockCount === 1 ? '1 block' : `${blockCount} blocks`} · {totalMin} min
+          {ramp ?? `${blockCount === 1 ? '1 block' : `${blockCount} blocks`} · ${totalMin} min`}
         </PreviewMeta>
-        <PreviewBlock>{firstBlockInfo}</PreviewBlock>
+        <PreviewBlock>{ramp ? `Starts at ${first.tempo} BPM` : firstBlockInfo}</PreviewBlock>
         <PreviewDivider />
         <PreviewInstructions>Set your posture, find the tempo, take a breath.</PreviewInstructions>
         <PreviewFooter>
@@ -125,9 +127,10 @@ export const SessionRunner: React.FC = () => {
       : guided
         ? 'no click'
         : null;
-  const metaParts = [`${currentBlockIndex + 1}/${blockCount}`, block.label, tempoInfo].filter(
-    Boolean
-  );
+  const nextTempo = activeSession.blocks[currentBlockIndex + 1]?.tempo;
+  const metaParts = ramp
+    ? [`${block.tempo} BPM`, nextTempo != null ? `next ${nextTempo}` : 'final tempo']
+    : [`${currentBlockIndex + 1}/${blockCount}`, block.label, tempoInfo].filter(Boolean);
   const showTimer = blockHasCountdown(block);
 
   return (
@@ -155,9 +158,17 @@ export const SessionRunner: React.FC = () => {
         ↺
       </IconButton>
 
-      <NextButton onClick={advanceBlock}>
-        {isLast ? 'Done' : block.type === 'teach' ? 'Ready →' : 'Next →'}
-      </NextButton>
+      {ramp ? (
+        !isLast && (
+          <IconButton onClick={advanceBlock} aria-label="Skip to next tempo">
+            ⏭
+          </IconButton>
+        )
+      ) : (
+        <NextButton onClick={advanceBlock}>
+          {isLast ? 'Done' : block.type === 'teach' ? 'Ready →' : 'Next →'}
+        </NextButton>
+      )}
 
       <EndButton onClick={endSession} aria-label="End session">
         &#x2715;

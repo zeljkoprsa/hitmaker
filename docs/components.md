@@ -44,7 +44,7 @@ Slide-out push-drawer. Five internal views switched via local state:
 |------|------|-------------|
 | `list` | `SessionList.tsx` | Tempo Trainer shortcut, Starter sessions, My Sessions, New Session button, History link |
 | `edit` | `SessionEditor.tsx` | Session name input + block editor (tempo, time sig, subdivision, duration per block) |
-| `trainer` | `TempoTrainerForm.tsx` | Preset cards + custom Start/End BPM / increment config |
+| `trainer` | `TempoTrainerForm.tsx` | Warm-Up ramp + custom Start/End BPM, increment, and minutes per step |
 | `history` | `SessionHistory.tsx` | Date-grouped session completions, streak banner |
 | `account` | `Sidebar/` components | Profile + sync status + preferences export — or Sign In/Up form for guests |
 

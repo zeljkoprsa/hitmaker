@@ -46,7 +46,10 @@ const Rail = styled.nav`
     left: 0;
     top: 0;
     bottom: 0;
-    width: 56px;
+    /* Padding and border count toward the width, so the rail ends exactly where
+       the content and session bar begin */
+    box-sizing: border-box;
+    width: var(--app-rail-width, 56px);
     z-index: ${({ theme }) => theme.zIndices.modal + 1};
     display: flex;
     flex-direction: column;
