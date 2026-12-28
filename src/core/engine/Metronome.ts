@@ -7,6 +7,7 @@
 import { logger } from '../../utils/logger';
 import { IOutputSource } from '../interfaces/IOutputSource';
 import { ITickEvent } from '../interfaces/ITickEvent';
+import { pauseNowPlayingTrack, playNowPlayingTrack } from '../output/nowPlayingTrack';
 import { OutputSourceRegistry } from '../output/OutputSourceRegistry';
 import { closeSharedAudioContext, getSharedAudioContext } from '../output/sharedAudioContext';
 import {
@@ -544,6 +545,7 @@ export class Metronome {
   async start(): Promise<void> {
     if (this.playing || this.starting) return;
     this.starting = true;
+    playNowPlayingTrack();
 
     try {
       // Create the AudioContext lazily if needed (e.g. inside user gesture)
@@ -582,6 +584,7 @@ export class Metronome {
       logger.error('Error starting metronome:', error);
       this.notifyError(error as Error);
       this.playing = false; // Ensure playing is false if start fails
+      pauseNowPlayingTrack();
       throw error;
     } finally {
       this.starting = false;
@@ -597,6 +600,7 @@ export class Metronome {
     try {
       // Set playing to false first to prevent new scheduler calls
       this.playing = false;
+      pauseNowPlayingTrack();
 
       // Stop the scheduler
       if (this.timerID !== null) {
