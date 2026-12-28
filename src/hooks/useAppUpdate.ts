@@ -18,7 +18,25 @@ export function useAppUpdate() {
       setUpdateAvailable(true);
     };
     window.addEventListener('swUpdateAvailable', handler);
-    return () => window.removeEventListener('swUpdateAvailable', handler);
+
+    // That event fires only once, when the update finishes downloading. If the
+    // user reloaded without applying it, it is still waiting: offer it again.
+    let cancelled = false;
+    if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .getRegistration()
+        .then(reg => {
+          if (cancelled || !reg?.waiting || !navigator.serviceWorker.controller) return;
+          registrationRef.current = reg;
+          setUpdateAvailable(true);
+        })
+        .catch(() => undefined);
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('swUpdateAvailable', handler);
+    };
   }, []);
 
   const applyUpdate = useCallback(() => {

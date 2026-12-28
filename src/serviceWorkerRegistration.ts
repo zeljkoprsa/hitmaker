@@ -46,7 +46,7 @@ function registerValidSW(swUrl: string, config?: Config) {
   navigator.serviceWorker
     .register(swUrl)
     .then(registration => {
-      registration.onupdatefound = () => {
+      const trackInstalling = () => {
         const installingWorker = registration.installing;
         if (installingWorker == null) {
           return;
@@ -80,6 +80,9 @@ function registerValidSW(swUrl: string, config?: Config) {
           }
         };
       };
+      registration.onupdatefound = trackInstalling;
+      // The browser may have started downloading an update before we got here
+      trackInstalling();
     })
     .catch(error => {
       console.error('Error during service worker registration:', error);
