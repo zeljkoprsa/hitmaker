@@ -61,6 +61,9 @@ export interface PracticeSession {
   /** Guided lesson run: CoachStage takes center stage, metronome demotes to
    *  the bottom runner bar. Lesson ids aren't UUIDs, so history logs null. */
   guided?: boolean;
+  /** Tempo Trainer runs only: the ramp in one line. The runner then shows a
+   *  single guided ramp instead of a list of blocks. */
+  rampSummary?: string;
   /** Lessons only: named pickable groupings over blocks (see SessionSection).
    *  Ignored by the runner and Coach Mode; read by the Session composer. */
   sections?: SessionSection[];

@@ -1,13 +1,14 @@
 import styled from '@emotion/styled';
-import React, { useMemo } from 'react';
+import React from 'react';
 
 import { useSession } from '../../context/SessionContext';
 import { SubdivisionType } from '../../core/types/MetronomeTypes';
 import {
-  TEMPO_TRAINER_PRESETS,
-  TempoTrainerPreset,
+  describeRamp,
   generateTrainerSession,
-} from '../../features/Sessions/tempoTrainerPresets';
+  TempoRamp,
+  WARM_UP,
+} from '../../features/Sessions/tempoTrainer';
 import { usePersistentState } from '../../hooks/usePersistentState';
 import { NumberField } from '../NumberField';
 import { PlayIcon } from '../Sidebar/icons';
@@ -20,13 +21,6 @@ interface TempoTrainerFormProps {
 
 // --- Styled components ---
 
-const PresetList = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 16px;
-`;
-
 const PresetCard = styled.div`
   display: flex;
   align-items: center;
@@ -36,6 +30,7 @@ const PresetCard = styled.div`
   border-radius: ${({ theme }) => theme.borders.radius.sm};
   padding: 10px 12px;
   gap: 10px;
+  margin-bottom: 16px;
 `;
 
 const PresetInfo = styled.div`
@@ -245,14 +240,10 @@ const SUB_OPTIONS: { value: SubdivisionType; label: string }[] = [
   { value: 'sixteenth', label: '16th' },
 ];
 
-const presetMeta = (p: TempoTrainerPreset): string => {
-  const blockCount = Math.floor((p.endBpm - p.startBpm) / p.increment) + 1;
-  const totalMin = blockCount * p.minutesPerBlock;
-  return `${blockCount} blocks · ${totalMin} min`;
-};
-
 // --- Component ---
 
+/** Persisted under names from before steps were called steps; keep them so
+ *  saved values survive. */
 interface TrainerFormValues {
   startBpm: number;
   endBpm: number;
@@ -262,11 +253,11 @@ interface TrainerFormValues {
 }
 
 const TRAINER_FORM_DEFAULTS: TrainerFormValues = {
-  startBpm: 60,
-  endBpm: 120,
-  increment: 5,
-  minutesPerBlock: 2,
-  subdivision: 'quarter',
+  startBpm: WARM_UP.startBpm,
+  endBpm: WARM_UP.endBpm,
+  increment: WARM_UP.increment,
+  minutesPerBlock: WARM_UP.minutesPerStep,
+  subdivision: WARM_UP.subdivision,
 };
 
 const TempoTrainerForm: React.FC<TempoTrainerFormProps> = ({ onStart, onCancel }) => {
@@ -285,64 +276,31 @@ const TempoTrainerForm: React.FC<TempoTrainerFormProps> = ({ onStart, onCancel }
   const setMinutesPerBlock = (v: number) => setForm(prev => ({ ...prev, minutesPerBlock: v }));
   const setSubdivision = (v: SubdivisionType) => setForm(prev => ({ ...prev, subdivision: v }));
 
-  const { blockCount, totalMin, error } = useMemo(() => {
-    if (endBpm < startBpm) {
-      return { blockCount: 0, totalMin: 0, error: 'End BPM must be ≥ Start BPM.' };
-    }
-    const count = Math.floor((endBpm - startBpm) / increment) + 1;
-    if (count > 50) {
-      return {
-        blockCount: count,
-        totalMin: 0,
-        error: `Too many blocks (${count}). Increase increment or reduce BPM range.`,
-      };
-    }
-    return { blockCount: count, totalMin: count * minutesPerBlock, error: null };
-  }, [startBpm, endBpm, increment, minutesPerBlock]);
-
-  const handlePresetStart = (preset: TempoTrainerPreset) => {
-    startSession(generateTrainerSession(preset));
-    onStart();
+  const custom: TempoRamp = {
+    startBpm,
+    endBpm,
+    increment,
+    minutesPerStep: minutesPerBlock,
+    subdivision,
   };
+  const error = endBpm < startBpm ? 'End BPM must be ≥ Start BPM.' : null;
 
-  const handleStart = () => {
-    if (error) return;
-    startSession(
-      generateTrainerSession({
-        id: '',
-        name: `${startBpm}→${endBpm} BPM`,
-        description: '',
-        startBpm,
-        endBpm,
-        increment,
-        minutesPerBlock,
-        subdivision,
-      })
-    );
+  const start = (name: string, ramp: TempoRamp) => {
+    startSession(generateTrainerSession(name, ramp));
     onStart();
   };
 
   return (
     <>
-      <SectionHeader>Presets</SectionHeader>
-      <PresetList>
-        {TEMPO_TRAINER_PRESETS.map(preset => (
-          <PresetCard key={preset.id}>
-            <PresetInfo>
-              <PresetName>{preset.name}</PresetName>
-              <PresetMeta>
-                {preset.description} · {presetMeta(preset)}
-              </PresetMeta>
-            </PresetInfo>
-            <PresetStartBtn
-              onClick={() => handlePresetStart(preset)}
-              aria-label={`Start ${preset.name}`}
-            >
-              <PlayIcon size={13} />
-            </PresetStartBtn>
-          </PresetCard>
-        ))}
-      </PresetList>
+      <PresetCard>
+        <PresetInfo>
+          <PresetName>Warm-Up</PresetName>
+          <PresetMeta>{describeRamp(WARM_UP)}</PresetMeta>
+        </PresetInfo>
+        <PresetStartBtn onClick={() => start('Warm-Up', WARM_UP)} aria-label="Start Warm-Up">
+          <PlayIcon size={13} />
+        </PresetStartBtn>
+      </PresetCard>
 
       <SectionHeader style={{ marginTop: 4 }}>Custom</SectionHeader>
 
@@ -360,7 +318,7 @@ const TempoTrainerForm: React.FC<TempoTrainerFormProps> = ({ onStart, onCancel }
           <NumberInput id="tt-inc" min={1} max={50} value={increment} onCommit={setIncrement} />
         </div>
         <div>
-          <FieldLabel htmlFor="tt-dur">Minutes / block</FieldLabel>
+          <FieldLabel htmlFor="tt-dur">Minutes per step</FieldLabel>
           <NumberInput
             id="tt-dur"
             min={0.5}
@@ -386,18 +344,11 @@ const TempoTrainerForm: React.FC<TempoTrainerFormProps> = ({ onStart, onCancel }
         ))}
       </SubdivisionRow>
 
-      {error ? (
-        <ErrorMsg>{error}</ErrorMsg>
-      ) : (
-        <PreviewLine>
-          {blockCount} {blockCount === 1 ? 'block' : 'blocks'} · {startBpm}→{endBpm} BPM ·{' '}
-          {totalMin} min total
-        </PreviewLine>
-      )}
+      {error ? <ErrorMsg>{error}</ErrorMsg> : <PreviewLine>{describeRamp(custom)}</PreviewLine>}
 
       <Footer>
         <CancelBtn onClick={onCancel}>Cancel</CancelBtn>
-        <StartBtn onClick={handleStart} disabled={!!error}>
+        <StartBtn onClick={() => start(`${startBpm}→${endBpm} BPM`, custom)} disabled={!!error}>
           Start
         </StartBtn>
       </Footer>
