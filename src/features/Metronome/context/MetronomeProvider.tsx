@@ -172,8 +172,8 @@ export const MetronomeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           window.history.replaceState({}, '', newUrl);
         }
 
-        // Set up tick event handler
-        const stopListening = metronome.onTick(event => {
+        // Components use ticks to show the beat, so report each one as it is heard
+        const stopListening = metronome.onBeatHeard(event => {
           emitterRef.current.emit('tick', event);
         });
 

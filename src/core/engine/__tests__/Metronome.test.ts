@@ -82,6 +82,7 @@ describe('Metronome', () => {
       type: 'webAudio',
       isEnabled: true,
       processTick: vi.fn().mockResolvedValue(undefined),
+      cancelPending: vi.fn(),
       onError: vi.fn(),
       setEnabled: vi.fn(),
       initialize: vi.fn().mockResolvedValue(undefined),
@@ -252,6 +253,42 @@ describe('Metronome', () => {
       // Stop
       await metronome.stop();
       expect(metronome.isPlaying()).toBe(false);
+    });
+
+    it('schedules the first beat slightly ahead so it cannot be late', async () => {
+      await metronome.start();
+      const first = mockAudioSource.processTick.mock.calls[0][0];
+      expect(first.timestamp).toBeGreaterThan(mockAudioContext.currentTime);
+    });
+
+    it('cancels scheduled clicks on stop', async () => {
+      await metronome.start();
+      expect(mockAudioSource.cancelPending).not.toHaveBeenCalled();
+      await metronome.stop();
+      expect(mockAudioSource.cancelPending).toHaveBeenCalled();
+    });
+
+    it('reports a beat when it is heard, not when it is scheduled', async () => {
+      const frames: FrameRequestCallback[] = [];
+      const rafSpy = vi.spyOn(global, 'requestAnimationFrame').mockImplementation(callback => {
+        frames.push(callback);
+        return frames.length;
+      });
+      const runFrame = () => frames.splice(0).forEach(callback => callback(0));
+      const onHeard = vi.fn();
+      metronome.onBeatHeard(onHeard);
+
+      await metronome.start();
+      runFrame();
+      expect(mockAudioSource.processTick).toHaveBeenCalledTimes(1);
+      expect(onHeard).not.toHaveBeenCalled();
+
+      mockAudioContext.advanceTime(0.1);
+      runFrame();
+      expect(onHeard).toHaveBeenCalledTimes(1);
+      expect(onHeard).toHaveBeenCalledWith(expect.objectContaining({ beatNumber: 1 }));
+
+      rafSpy.mockRestore();
     });
 
     it('should notify tick callbacks', async () => {

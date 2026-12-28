@@ -70,6 +70,11 @@ export interface IOutputSource {
   processTick(event: ITickEvent): Promise<void>;
 
   /**
+   * Silences output that is scheduled but has not sounded yet
+   */
+  cancelPending?(): void;
+
+  /**
    * Updates the output source configuration based on metronome settings
    * @param config Current metronome configuration
    */

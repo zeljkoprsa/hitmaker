@@ -46,6 +46,8 @@ export const Beat = styled.div<{ active: boolean; accentLevel?: number }>`
     ${({ active }) =>
       active &&
       `
+      /* Light up on the beat, fade out after it */
+      transition-duration: 0s;
       transform: scaleY(1.05);
       filter: brightness(1.2);
       box-shadow: 0 0 8px rgba(246, 65, 5, 0.4);
