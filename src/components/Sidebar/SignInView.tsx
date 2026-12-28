@@ -303,7 +303,7 @@ const SignInView: React.FC<SignInViewProps> = ({ onClose, initialView = 'signin'
     return (
       <ErrorBox role="alert">
         Sign-in isn&apos;t available because this copy of Hitmaker has no account server set up.
-        Your sessions and settings are still saved on this device.
+        Your journal and settings are still saved on this device.
       </ErrorBox>
     );
   }

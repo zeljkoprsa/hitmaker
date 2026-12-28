@@ -7,7 +7,15 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 const src = (path: string) => fileURLToPath(new URL(`./src/${path}`, import.meta.url));
 
+/**
+ * Catalog, Sessions and Inbox are shelved: hidden from the menu and left out of
+ * the build. Their code, saved data and database tables are kept, so setting
+ * this to true brings all three back.
+ */
+const PRACTICE_LIBRARY = false;
+
 export default defineConfig({
+  define: { __PRACTICE_LIBRARY__: JSON.stringify(PRACTICE_LIBRARY) },
   // Only variables with this prefix reach the browser
   envPrefix: 'REACT_APP_',
   plugins: [

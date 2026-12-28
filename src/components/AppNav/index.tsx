@@ -14,11 +14,15 @@ interface NavItem {
   icon: React.FC<{ size?: number }>;
 }
 
-const ITEMS: NavItem[] = [
-  { view: 'metronome', label: 'Metronome', icon: MetronomeIcon },
+const LIBRARY_ITEMS: NavItem[] = [
   { view: 'catalog', label: 'Catalog', icon: BookIcon },
   { view: 'sessions', label: 'Sessions', icon: NoteIcon },
   { view: 'inbox', label: 'Inbox', icon: InboxIcon },
+];
+
+const ITEMS: NavItem[] = [
+  { view: 'metronome', label: 'Metronome', icon: MetronomeIcon },
+  ...(__PRACTICE_LIBRARY__ ? LIBRARY_ITEMS : []),
   { view: 'journal', label: 'Journal', icon: CalendarIcon },
 ];
 

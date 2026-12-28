@@ -1,5 +1,5 @@
 import { ThemeProvider } from '@emotion/react';
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Route, Routes } from 'react-router-dom';
 
 import { MetronomeProvider } from '@features/Metronome/context/MetronomeProvider';
@@ -15,14 +15,8 @@ import JournalView from './components/Journal/JournalView';
 import { ReflectionPrompt } from './components/Journal/ReflectionPrompt';
 import { SessionRunner } from './components/SessionRunner';
 import StageView from './components/StageView';
-import CatalogView from './components/views/CatalogView';
-import InboxView from './components/views/InboxView';
-import SessionsView from './components/views/SessionsView';
 import { AuthProvider } from './context/AuthContext';
-import { IntakeProvider } from './context/IntakeContext';
 import { JournalProvider } from './context/JournalContext';
-import { LessonProvider } from './context/LessonContext';
-import { LessonsProvider } from './context/LessonsContext';
 import { SessionProvider, useSession } from './context/SessionContext';
 import { ToastProvider } from './context/ToastContext';
 import { useAppUpdate } from './hooks/useAppUpdate';
@@ -34,9 +28,14 @@ import './styles/fonts.css';
 import './styles/variables.css';
 import { initViewportHeight } from './utils/viewportHeight';
 
+// Catalog, Sessions and Inbox are shelved (see vite.config.mts)
+const PracticeLibrary = __PRACTICE_LIBRARY__
+  ? lazy(() => import('./components/views/PracticeLibrary'))
+  : null;
+
 const AppInner: React.FC = () => {
   // Center stage is a swappable view region; the sidebar is persistent nav
-  // (JAK-50). The metronome is one view among Catalog / Sessions / Journal.
+  // (JAK-50). The metronome is one view alongside the Journal.
   const [activeView, setActiveView] = useState<ViewType>('metronome');
   const [accountOpen, setAccountOpen] = useState(false);
   const [authView, setAuthView] = useState<'signin' | 'forgot'>('signin');
@@ -58,11 +57,13 @@ const AppInner: React.FC = () => {
     if (isGuidedRun) return <CoachStage />;
     switch (activeView) {
       case 'catalog':
-        return <CatalogView onStartRun={goMetronome} />;
       case 'sessions':
-        return <SessionsView onStartRun={goMetronome} />;
       case 'inbox':
-        return <InboxView />;
+        return PracticeLibrary ? (
+          <Suspense fallback={null}>
+            <PracticeLibrary view={activeView} onStartRun={goMetronome} />
+          </Suspense>
+        ) : null;
       case 'journal':
         return (
           <StageView title="Journal">
@@ -209,15 +210,9 @@ const App: React.FC = () => {
               <ToastProvider>
                 <MetronomeProvider>
                   <JournalProvider>
-                    <LessonsProvider>
-                      <IntakeProvider>
-                        <SessionProvider>
-                          <LessonProvider>
-                            <AppInner />
-                          </LessonProvider>
-                        </SessionProvider>
-                      </IntakeProvider>
-                    </LessonsProvider>
+                    <SessionProvider>
+                      <AppInner />
+                    </SessionProvider>
                   </JournalProvider>
                 </MetronomeProvider>
               </ToastProvider>
