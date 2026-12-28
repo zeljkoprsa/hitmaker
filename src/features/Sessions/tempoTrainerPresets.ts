@@ -1,5 +1,5 @@
 import { SubdivisionType } from '../../core/types/MetronomeTypes';
-import { PracticeSession } from '../../core/types/SessionTypes';
+import { PracticeSession, SessionBlock } from '../../core/types/SessionTypes';
 
 export interface TempoTrainerPreset {
   id: string;
@@ -56,10 +56,12 @@ export const TEMPO_TRAINER_PRESETS: TempoTrainerPreset[] = [
 ];
 
 export const generateTrainerSession = (p: TempoTrainerPreset): PracticeSession => {
-  const blocks = [];
+  const blocks: SessionBlock[] = [];
   for (let tempo = p.startBpm; tempo <= p.endBpm; tempo += p.increment) {
     blocks.push({
       id: crypto.randomUUID(),
+      // Auto-advances when its clock runs out, so the tempo ramps by itself
+      type: 'do',
       tempo,
       timeSignature: { beats: 4, noteValue: 4 },
       subdivision: p.subdivision,
