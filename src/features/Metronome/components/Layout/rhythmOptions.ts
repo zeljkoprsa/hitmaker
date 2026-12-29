@@ -1,11 +1,5 @@
-import { AccentLevel, SubdivisionType } from '../../../../core/types/MetronomeTypes';
+import { AccentLevel } from '../../../../core/types/MetronomeTypes';
 import { getPresetsForTimeSignature } from '../../../../core/utils/timeSignatureUtils';
-
-export const subdivisionOptions: { value: SubdivisionType; display: string; image: string }[] = [
-  { value: 'quarter', display: 'Quarter', image: '/assets/images/quarter-note-subdivision.svg' },
-  { value: 'eighth', display: 'Eighth', image: '/assets/images/eighth-note-subdivision.svg' },
-  { value: 'sixteenth', display: '16th', image: '/assets/images/sixteenth-note-subdivision.svg' },
-];
 
 export const timeSignatureOptions: { beats: number; noteValue: number; display: string }[] = [
   { beats: 4, noteValue: 4, display: '4/4' },

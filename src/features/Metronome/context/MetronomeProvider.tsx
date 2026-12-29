@@ -23,6 +23,7 @@ import {
   MetronomeConfig,
 } from '../../../core/types/MetronomeTypes';
 import { getSoundById } from '../../../core/types/SoundTypes';
+import { formatNotes, parseNotes } from '../../../core/utils/notePattern';
 import { usePreferences } from '../../../hooks/usePreferences';
 import { supabase } from '../../../lib/supabase';
 import { preferencesToConfig } from '../../../types/UserPreferences';
@@ -72,8 +73,6 @@ const MetronomeContext = createContext<MetronomeContextType | null>(null);
 // still apply on top when they arrive.
 const CONFIG_STORAGE_KEY = 'hitmaker_metronome_config';
 
-const SUBDIVISIONS: SubdivisionType[] = ['quarter', 'eighth', 'sixteenth'];
-
 /** Field-by-field validation so one corrupt value doesn't discard the rest. */
 const loadLocalConfig = (): Partial<MetronomeConfig> => {
   try {
@@ -90,7 +89,7 @@ const loadLocalConfig = (): Partial<MetronomeConfig> => {
     ) {
       config.timeSignature = parsed.timeSignature;
     }
-    if (SUBDIVISIONS.includes(parsed.subdivision)) config.subdivision = parsed.subdivision;
+    config.subdivision = formatNotes(parseNotes(parsed.subdivision));
     if (Array.isArray(parsed.accents)) config.accents = parsed.accents;
     if (typeof parsed.volume === 'number' && parsed.volume >= 0 && parsed.volume <= 1) {
       config.volume = parsed.volume;

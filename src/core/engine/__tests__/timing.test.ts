@@ -159,6 +159,45 @@ describe('timing', () => {
     expect(Math.max(...gaps(heard().map(click => click.time)))).toBeLessThan(0.0301);
   });
 
+  it.each<[SubdivisionType, number[]]>([
+    ['triplet', [0, 1 / 3, 2 / 3]],
+    ['triplet:101', [0, 2 / 3]],
+    ['triplet:011', [1 / 3, 2 / 3]],
+    ['eighth:01', [1 / 2]],
+    ['sixteenth:1011', [0, 1 / 2, 3 / 4]],
+    ['sixteenth:0101', [1 / 4, 3 / 4]],
+  ])('plays %s exactly on its steps for ten minutes', async (subdivision, steps) => {
+    const beat = 60 / 137;
+    await start(137, subdivision);
+    await play(600);
+    const times = heard().map(click => click.time - 0.06);
+    expect(times.length).toBeGreaterThan(1300 * steps.length);
+    const worst = times.reduce((max, time, i) => {
+      const expected = (Math.floor(i / steps.length) + steps[i % steps.length]) * beat;
+      return Math.max(max, Math.abs(time - expected));
+    }, 0);
+    expect(worst).toBeLessThan(0.000001);
+  });
+
+  it('changes pattern on the next beat, without a gap or a doubled click', async () => {
+    await start(60, 'triplet');
+    await play(1.5); // beats at 0.06 and 1.06
+    metronome.setSubdivision('sixteenth:0111');
+    await play(1.5);
+    const times = heard().map(click => click.time - 0.06);
+    [0, 1 / 3, 2 / 3, 1, 4 / 3, 5 / 3, 2.25, 2.5, 2.75].forEach((time, i) =>
+      expect(times[i]).toBeCloseTo(time, 6)
+    );
+  });
+
+  it('still shows a beat that rests', async () => {
+    const shown: number[] = [];
+    await start(120, 'eighth:01');
+    metronome.onBeatHeard(event => shown.push(event.beatNumber));
+    await play(6);
+    expect(shown.slice(0, 6)).toEqual([1, 2, 3, 4, 1, 2]);
+  });
+
   it('plays every click through repeated 1.5 second freezes', async () => {
     await start(120);
     for (let i = 0; i < 10; i++) {

@@ -1,10 +1,6 @@
 // import { Database } from './supabase';
-import {
-  MetronomeConfig,
-  AccentLevel,
-  TimeSignature,
-  SubdivisionType,
-} from '../core/types/MetronomeTypes';
+import { MetronomeConfig, AccentLevel, TimeSignature } from '../core/types/MetronomeTypes';
+import { formatNotes, parseNotes } from '../core/utils/notePattern';
 
 export interface UserPreferences {
   id?: string;
@@ -69,7 +65,7 @@ export const preferencesToConfig = (prefs: UserPreferences): MetronomeConfig => 
   return {
     tempo: prefs.tempo,
     timeSignature: prefs.time_signature,
-    subdivision: prefs.subdivision as SubdivisionType, // Cast to specific union type
+    subdivision: formatNotes(parseNotes(prefs.subdivision)),
     accents: prefs.accents as AccentLevel[],
     volume: prefs.volume,
     muted: prefs.muted,
