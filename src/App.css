@@ -147,33 +147,42 @@ textarea {
   }
 }
 
-/* iOS opens a home-screen app one status bar short of the screen, and only
-   grows it to full height for a page that asks for more. Capped, so that a page
-   that already fills the screen doesn't scroll. */
+/* Opened from the iPhone's home screen. iOS starts such an app one status bar
+   short of the screen (WebKit bug 313800), and only grows it to full height for
+   a page that asks for more. Capped, so that a page that already fills the
+   screen doesn't scroll. */
 @media (display-mode: standalone), (display-mode: fullscreen) {
   html {
     min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px)));
   }
-}
 
-/* Until it has grown, or if it doesn't, the strip below the page only takes a
-   colour (see homeScreenViewport.ts). It holds the home indicator, so the page
-   has no need to stay clear of it, and it continues whatever is just above. */
-html.is-page-short {
-  --safe-area-bottom: 0px;
-}
+  /* While the app is short, the strip below it takes the body's colour. It
+     continues whatever is just above: the menu, or an open panel. */
+  body {
+    background-color: var(--color-nav);
+  }
 
-/* The strip takes the body's colour, not the html element's */
-html.is-page-short body {
-  background-color: var(--color-nav);
-}
+  html:has(#root[inert]) body,
+  .app-shell {
+    background-color: var(--color-neutral-900);
+  }
 
-html.is-page-short:has(#root[inert]) body {
-  background-color: var(--color-neutral-900);
-}
-
-html.is-page-short .app-shell {
-  background-color: var(--color-neutral-900);
+  /* iOS only. The home bar needs its room once the app has grown, but not
+     before, when it lies in the strip: 100lvh - 100dvh is the strip's height.
+     A phone with a tall status bar always has a home bar, 34px upright, even
+     if iOS doesn't report it. */
+  @supports (-webkit-touch-callout: none) and (height: 100lvh) {
+    html:root {
+      --home-bar: max(
+        env(safe-area-inset-bottom, 0px),
+        clamp(0px, (env(safe-area-inset-top, 0px) - 40px) * 99, 34px)
+      );
+      --safe-area-bottom: max(
+        0px,
+        var(--home-bar) - min(env(safe-area-inset-top, 0px), 100lvh - 100dvh)
+      );
+    }
+  }
 }
 
 /* The run bar covers the bottom of the view */

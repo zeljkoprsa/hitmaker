@@ -101,8 +101,9 @@ const Brand = styled.div`
   }
 
   /* iOS blurs what is just below the status bar of a home-screen app */
-  @media (orientation: portrait) {
-    .is-home-screen-app & {
+  @media (display-mode: standalone) and (orientation: portrait),
+    (display-mode: fullscreen) and (orientation: portrait) {
+    @supports (-webkit-touch-callout: none) {
       padding-top: 32px;
     }
   }
