@@ -17,6 +17,7 @@ import StageView from './components/StageView';
 import { AuthProvider } from './context/AuthContext';
 import { JournalProvider, useJournal } from './context/JournalContext';
 import { SessionProvider, useSession } from './context/SessionContext';
+import { TimerProvider } from './context/TimerContext';
 import { ToastProvider } from './context/ToastContext';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import PrivacyPage from './pages/PrivacyPage';
@@ -215,7 +216,9 @@ const App: React.FC = () => {
                 <MetronomeProvider>
                   <JournalProvider>
                     <SessionProvider>
-                      <AppInner />
+                      <TimerProvider>
+                        <AppInner />
+                      </TimerProvider>
                     </SessionProvider>
                   </JournalProvider>
                 </MetronomeProvider>
