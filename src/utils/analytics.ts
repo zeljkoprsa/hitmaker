@@ -34,6 +34,9 @@ export const startAnalytics = (): void => {
     capture_exceptions: true,
     // The privacy policy promises anonymous usage events only
     disable_session_recording: true,
+    // It also says cookies and storage are only for sign-in and preferences.
+    // So nothing is kept on the device, and every page load counts as a new visitor.
+    persistence: 'memory',
     // Recorded clicks carry the text and labels of what was clicked, which
     // include the names people give their setups and ramps. track() replaces them.
     autocapture: false,
