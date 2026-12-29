@@ -30,6 +30,7 @@ describe('analytics', () => {
         autocapture: false,
         capture_dead_clicks: false,
         disable_session_recording: true,
+        persistence: 'memory',
       })
     );
     expect(client.capture).toHaveBeenCalledWith('opened view', { view: 'journal' }, undefined);
