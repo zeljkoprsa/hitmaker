@@ -26,7 +26,7 @@ import { getSoundById } from '../../../core/types/SoundTypes';
 import { formatNotes, parseNotes } from '../../../core/utils/notePattern';
 import { usePreferences } from '../../../hooks/usePreferences';
 import { supabase } from '../../../lib/supabase';
-import { preferencesToConfig } from '../../../types/UserPreferences';
+import { preferencesToConfig, toPolyrhythm } from '../../../types/UserPreferences';
 import { logger } from '../../../utils/logger';
 import { migratePreferences } from '../../../utils/migratePreferences';
 import { shouldApplyServerConfig } from '../../../utils/preferencesSync';
@@ -47,6 +47,8 @@ interface MetronomeContextType {
   accents: AccentLevel[];
   volume: number;
   muted: boolean;
+  /** Pulses across the bar against its beats, 0 when off */
+  polyrhythm: number;
   soundId: string;
   isLoadingSound: boolean;
   isSaving: boolean;
@@ -58,7 +60,9 @@ interface MetronomeContextType {
   toggleAccent: (index: number) => void;
   setVolume: (volume: number) => void;
   setMuted: (muted: boolean) => void;
+  setPolyrhythm: (pulses: number) => void;
   setSound: (soundId: string) => Promise<void>;
+  onPolyrhythm: (callback: (event: ITickEvent) => void) => () => void;
   onTick: (callback: (event: ITickEvent) => void) => () => void;
   onSystemPlayback: (callback: (command: SystemPlaybackCommand) => void) => () => void;
 }
@@ -95,6 +99,7 @@ const loadLocalConfig = (): Partial<MetronomeConfig> => {
       config.volume = parsed.volume;
     }
     if (typeof parsed.muted === 'boolean') config.muted = parsed.muted;
+    config.polyrhythm = toPolyrhythm(parsed.polyrhythm);
     return config;
   } catch {
     return {};
@@ -302,6 +307,7 @@ export const MetronomeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (config.accents) metronome.setAccents(config.accents);
       if (config.volume !== undefined) metronome.setVolume(config.volume);
       if (config.muted !== undefined) metronome.setMuted(config.muted);
+      if (config.polyrhythm !== undefined) metronome.setPolyrhythm(config.polyrhythm);
 
       // Sound ID is managed locally in provider for now
       if (preferences.sound_id && preferences.sound_id !== soundId) {
@@ -327,6 +333,7 @@ export const MetronomeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         accents: state.accents || [],
         volume: state.volume,
         muted: state.muted,
+        polyrhythm: state.polyrhythm,
       };
 
       try {
@@ -349,6 +356,7 @@ export const MetronomeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     state.accents,
     state.volume,
     state.muted,
+    state.polyrhythm,
     soundId,
     user,
     savePreferences,
@@ -395,6 +403,10 @@ export const MetronomeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
   const setSubdivision = useCallback(
     (sd: SubdivisionType) => metronome.setSubdivision(sd),
+    [metronome]
+  );
+  const setPolyrhythm = useCallback(
+    (pulses: number) => metronome.setPolyrhythm(pulses),
     [metronome]
   );
   const setAccents = useCallback((acc: AccentLevel[]) => metronome.setAccents(acc), [metronome]);
@@ -471,6 +483,11 @@ export const MetronomeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   }, []);
 
+  const onPolyrhythm = useCallback(
+    (callback: (event: ITickEvent) => void) => metronome.onPolyrhythmHeard(callback),
+    [metronome]
+  );
+
   const onSystemPlayback = useCallback(
     (callback: (command: SystemPlaybackCommand) => void) => metronome.onSystemPlayback(callback),
     [metronome]
@@ -485,6 +502,7 @@ export const MetronomeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     accents: state.accents || [],
     volume: state.volume,
     muted: state.muted,
+    polyrhythm: state.polyrhythm,
     soundId,
     isLoadingSound,
     isSaving: saving,
@@ -496,7 +514,9 @@ export const MetronomeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     toggleAccent,
     setVolume,
     setMuted,
+    setPolyrhythm,
     setSound,
+    onPolyrhythm,
     onTick,
     onSystemPlayback,
   };

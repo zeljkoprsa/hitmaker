@@ -88,10 +88,12 @@ export class Metronome {
     accents: [AccentLevel.Accent, AccentLevel.Normal, AccentLevel.Normal, AccentLevel.Normal],
     volume: 1.0,
     muted: false,
+    polyrhythm: 0,
   };
 
   private tickCallbacks: Set<(event: ITickEvent) => void> = new Set();
   private beatHeardCallbacks: Set<(event: ITickEvent) => void> = new Set();
+  private polyrhythmHeardCallbacks: Set<(event: ITickEvent) => void> = new Set();
   /** Beats scheduled but not heard yet, oldest first */
   private unheardBeats: ITickEvent[] = [];
   private frameID: number | null = null;
@@ -284,6 +286,7 @@ export class Metronome {
         ],
         volume: config.volume ?? 1.0,
         muted: config.muted ?? false,
+        polyrhythm: config.polyrhythm ?? 0,
       };
 
       // Create audio context for timing purposes
@@ -430,6 +433,7 @@ export class Metronome {
 
     this.emitTick(tickEvent);
     this.queueUnheardBeat(tickEvent);
+    this.schedulePolyrhythm(tickEvent);
     this.lastTickTime = time;
 
     steps.forEach((sounds, index) => {
@@ -444,8 +448,32 @@ export class Metronome {
     });
   }
 
-  /** Hands a click to the audio source and tells the listeners. */
-  private emitTick(event: ITickEvent): void {
+  /**
+   * Schedules the pulses of a polyrhythm that fall within this beat. Going beat
+   * by beat keeps them on the same grid, and lets a settings change replan them.
+   */
+  private schedulePolyrhythm(beat: ITickEvent): void {
+    const pulses = this.config.polyrhythm;
+    const { beats } = this.config.timeSignature;
+    if (pulses === 0) return;
+
+    // Pulse n is n * beats / pulses beats into the bar, kept in whole numbers
+    const from = this.currentBeat * pulses;
+    for (let n = Math.ceil(from / beats); n * beats < from + pulses; n++) {
+      const fraction = (n * beats - from) / pulses;
+      const event: ITickEvent = {
+        ...beat,
+        timestamp: beat.timestamp + (beat.beatDuration / 1000) * fraction,
+        beatNumber: beat.beatNumber + fraction,
+        accentLevel: AccentLevel.Normal,
+        polyrhythmBeat: n + 1,
+      };
+      this.playTick(event);
+      this.queueUnheardBeat(event);
+    }
+  }
+
+  private playTick(event: ITickEvent): void {
     const source = this.outputRegistry.getActiveSource() ?? this.audioSource;
     if (source) {
       source.processTick(event).catch(error => {
@@ -455,7 +483,11 @@ export class Metronome {
     } else {
       logger.warn('No audio source available for tick');
     }
+  }
 
+  /** Hands a click to the audio source and tells the listeners. */
+  private emitTick(event: ITickEvent): void {
+    this.playTick(event);
     this.tickCallbacks.forEach(callback => {
       try {
         callback(event);
@@ -619,6 +651,14 @@ export class Metronome {
     this.notifyChange();
   }
 
+  /** Sets the number of pulses played against the beats of the bar, 0 for none. */
+  setPolyrhythm(pulses: number): void {
+    if (this.config.polyrhythm === pulses) return;
+    this.config.polyrhythm = pulses;
+    this.refresh();
+    this.notifyChange();
+  }
+
   /**
    * Sets the accent pattern
    */
@@ -671,7 +711,8 @@ export class Metronome {
 
   /** Holds a beat back until it is heard, for anything that shows it on screen. */
   private queueUnheardBeat(event: ITickEvent): void {
-    if (!this.playing || this.beatHeardCallbacks.size === 0) return;
+    const listeners = this.heardCallbacksFor(event);
+    if (!this.playing || listeners.size === 0) return;
 
     // Frames stop while the page is hidden, so drop beats that have long passed
     const cutoff = event.timestamp - 5;
@@ -685,18 +726,26 @@ export class Metronome {
     }
   }
 
+  private heardCallbacksFor(event: ITickEvent): Set<(event: ITickEvent) => void> {
+    return event.polyrhythmBeat ? this.polyrhythmHeardCallbacks : this.beatHeardCallbacks;
+  }
+
   private reportHeardBeats = (): void => {
     this.frameID = null;
 
     const heardUntil = this.getHeardTime() + DISPLAY_LEAD;
-    let latest: ITickEvent | undefined;
+    // Only the latest of each pulse, in case several passed since the last frame
+    let beat: ITickEvent | undefined;
+    let pulse: ITickEvent | undefined;
     while (this.unheardBeats.length > 0 && this.unheardBeats[0].timestamp <= heardUntil) {
-      latest = this.unheardBeats.shift();
+      const event = this.unheardBeats.shift();
+      if (event?.polyrhythmBeat) pulse = event;
+      else beat = event;
     }
 
-    if (latest) {
-      const event = latest;
-      this.beatHeardCallbacks.forEach(callback => {
+    for (const event of [beat, pulse]) {
+      if (!event) continue;
+      this.heardCallbacksFor(event).forEach(callback => {
         try {
           callback(event);
         } catch (error) {
@@ -733,6 +782,14 @@ export class Metronome {
     this.beatHeardCallbacks.add(callback);
     return () => {
       this.beatHeardCallbacks.delete(callback);
+    };
+  }
+
+  /** The same for the second pulse of a polyrhythm. */
+  onPolyrhythmHeard(callback: (event: ITickEvent) => void): () => void {
+    this.polyrhythmHeardCallbacks.add(callback);
+    return () => {
+      this.polyrhythmHeardCallbacks.delete(callback);
     };
   }
 

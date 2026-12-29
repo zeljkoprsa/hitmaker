@@ -11,7 +11,8 @@ export const BeatVisualizerContainer = styled.div`
       gap: 'xs',
     })(props)}
   width: 100%;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   padding: 0;
   box-sizing: border-box;
 `;

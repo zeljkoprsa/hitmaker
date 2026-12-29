@@ -52,6 +52,11 @@ export interface ITickEvent {
   beatDuration: number;
 
   /**
+   * Set on clicks of the second pulse of a polyrhythm: which one it is (1-based)
+   */
+  polyrhythmBeat?: number;
+
+  /**
    * Scheduled time for the next tick (in milliseconds)
    */
   nextTickTime: number;

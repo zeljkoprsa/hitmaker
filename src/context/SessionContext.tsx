@@ -62,7 +62,8 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [countdown, setCountdown] = useState<number | null>(null);
   const [pausedAt, setPausedAt] = useState<number | null>(null);
 
-  const { isPlaying, togglePlay, setTempo, setTimeSignature, setSubdivision } = useMetronome();
+  const { isPlaying, togglePlay, setTempo, setTimeSignature, setSubdivision, setPolyrhythm } =
+    useMetronome();
   const { showToast } = useToast();
   const { addEntry } = useJournal();
 
@@ -81,13 +82,14 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setTempo(block.tempo as number);
         if (block.timeSignature) setTimeSignature(block.timeSignature);
         if (block.subdivision) setSubdivision(block.subdivision);
+        setPolyrhythm(0);
         if (!isPlaying) togglePlay().catch(() => {});
       } else if (isPlaying) {
         togglePlay().catch(() => {});
       }
       setBlockStartedAt(new Date());
     },
-    [setTempo, setTimeSignature, setSubdivision, isPlaying, togglePlay]
+    [setTempo, setTimeSignature, setSubdivision, setPolyrhythm, isPlaying, togglePlay]
   );
 
   // Countdown tick — fires every second until 0, then starts the block
@@ -165,6 +167,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setTempo(block.tempo);
         if (block.timeSignature) setTimeSignature(block.timeSignature);
         if (block.subdivision) setSubdivision(block.subdivision);
+        setPolyrhythm(0);
       }
       setActiveSession(session);
       setCurrentBlockIndex(0);
@@ -172,7 +175,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setPausedAt(null);
       setSessionPhase('preview');
     },
-    [setTempo, setTimeSignature, setSubdivision]
+    [setTempo, setTimeSignature, setSubdivision, setPolyrhythm]
   );
 
   const beginSession = useCallback(() => {

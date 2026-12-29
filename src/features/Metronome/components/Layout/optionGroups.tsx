@@ -10,6 +10,7 @@ import { useMetronome } from '../../context/MetronomeProvider';
 import { MeterStepper } from '../Controls/MeterStepper';
 import { NoteGlyph } from '../Controls/NoteGlyph';
 import { NotePicker } from '../Controls/NotePicker';
+import { PolyrhythmPicker } from '../Controls/PolyrhythmPicker';
 import { Tile, Tiles } from '../Controls/tiles';
 import { TimerPicker } from '../Controls/TimerPicker';
 
@@ -126,6 +127,10 @@ const RhythmOptions: React.FC = () => {
             </Tile>
           ))}
         </Tiles>
+      </Section>
+      <Section>
+        <SectionLabel>Polyrhythm</SectionLabel>
+        <PolyrhythmPicker />
       </Section>
     </>
   );

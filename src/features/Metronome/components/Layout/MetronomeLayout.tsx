@@ -14,6 +14,7 @@ import {
   useTempoInput,
 } from '../Controls/tempoInput';
 import { BeatVisualizer } from '../Displays/BeatVisualizer';
+import { PolyrhythmBar } from '../Displays/PolyrhythmBar';
 
 import { OPTION_GROUPS } from './optionGroups';
 import { OptionPanel } from './OptionPanel';
@@ -73,6 +74,8 @@ const BeatCell = styled(Cell)`
   grid-area: beats;
   position: relative;
   container-type: size;
+  flex-direction: column;
+  gap: var(--spacing-xs);
 `;
 
 /* The beats fade into the page at the top, which is where the logo sits.
@@ -215,8 +218,16 @@ const TapPill = styled.span<{ isActive: boolean }>`
 `;
 
 export const MetronomeLayout: React.FC<{ currentBeat: number }> = ({ currentBeat }) => {
-  const { tempo, setTempo, isPlaying, togglePlay, timeSignature, accents, toggleAccent } =
-    useMetronome();
+  const {
+    tempo,
+    setTempo,
+    isPlaying,
+    togglePlay,
+    timeSignature,
+    accents,
+    toggleAccent,
+    polyrhythm,
+  } = useMetronome();
   const tempoInput = useTempoInput();
   const { onTap, isActive } = useTapTempo();
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);
@@ -236,6 +247,7 @@ export const MetronomeLayout: React.FC<{ currentBeat: number }> = ({ currentBeat
           accents={accents}
           onToggleAccent={toggleAccent}
         />
+        {polyrhythm > 0 && <PolyrhythmBar />}
         <Brand>
           <img src="/hitmaker-logo.svg" alt="Hitmaker" draggable={false} />
         </Brand>
