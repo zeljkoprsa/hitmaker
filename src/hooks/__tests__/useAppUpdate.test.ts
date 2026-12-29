@@ -1,6 +1,7 @@
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { canStartPull } from '../useAppUpdate';
+import { canInstallOnOpen, canStartPull, useAppUpdate } from '../useAppUpdate';
 
 const touchOn = (selector: string, touches = 1) =>
   ({
@@ -32,5 +33,41 @@ describe('canStartPull', () => {
     document.body.innerHTML = '<ul><li></li></ul>';
     document.querySelector('ul')!.scrollTop = 40;
     expect(canStartPull(touchOn('li'))).toBe(false);
+  });
+});
+
+describe('canInstallOnOpen', () => {
+  it('leaves links that carry something alone', () => {
+    expect(canInstallOnOpen({ search: '', hash: '' })).toBe(true);
+    expect(canInstallOnOpen({ search: '?tempo=90&play=true', hash: '' })).toBe(false);
+    expect(canInstallOnOpen({ search: '', hash: '#type=recovery' })).toBe(false);
+  });
+});
+
+describe('useAppUpdate', () => {
+  const announceUpdate = () =>
+    act(() => {
+      window.dispatchEvent(new CustomEvent('swUpdateAvailable', { detail: {} }));
+    });
+
+  it('waits until the click has stopped', () => {
+    const { result, rerender } = renderHook(({ isBusy }) => useAppUpdate(isBusy), {
+      initialProps: { isBusy: true },
+    });
+    announceUpdate();
+    expect(result.current.isUpdateOffered).toBe(false);
+    rerender({ isBusy: false });
+    expect(result.current.isUpdateOffered).toBe(true);
+  });
+
+  it('comes back after it was put away, on the next return to the app', () => {
+    const { result } = renderHook(() => useAppUpdate(false));
+    announceUpdate();
+    act(() => result.current.putAwayUpdate());
+    expect(result.current.isUpdateOffered).toBe(false);
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(result.current.isUpdateOffered).toBe(true);
   });
 });

@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useJournal } from '../../context/JournalContext';
 import { useSession } from '../../context/SessionContext';
 import { JournalEntry } from '../../core/types/JournalTypes';
-import { RunnerBar } from '../SessionRunner/styles';
+import { BarButton, BarMainButton, RunnerBar } from '../SessionRunner/styles';
 import { XIcon } from '../Sidebar/icons';
 
 /**
@@ -56,40 +56,6 @@ const NoteInput = styled.input`
 
   &:focus {
     box-shadow: inset 0 0 0 1px ${({ theme }) => theme.colors.metronome.accent};
-  }
-`;
-
-const BarButton = styled.button`
-  min-width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: var(--radius-xs);
-  background: none;
-  color: rgba(255, 255, 255, 0.6);
-  font-family: inherit;
-  font-size: ${({ theme }) => theme.typography.fontSizes.sm};
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-
-  &:hover,
-  &:active {
-    color: ${({ theme }) => theme.colors.metronome.primary};
-  }
-`;
-
-const SaveButton = styled(BarButton)`
-  padding: 0 16px;
-  color: ${({ theme }) => theme.colors.metronome.accent};
-  background: rgba(246, 65, 5, 0.15);
-  animation: fade-in 140ms ease-out;
-
-  &:hover,
-  &:active {
-    color: ${({ theme }) => theme.colors.metronome.accent};
   }
 `;
 
@@ -160,7 +126,7 @@ const NotePrompt: React.FC<{ entry: JournalEntry }> = ({ entry }) => {
         enterKeyHint="done"
         autoComplete="off"
       />
-      {note && <SaveButton type="submit">Save</SaveButton>}
+      {note && <BarMainButton type="submit">Save</BarMainButton>}
       <BarButton type="button" onClick={close} aria-label="Dismiss">
         <XIcon size={16} />
       </BarButton>

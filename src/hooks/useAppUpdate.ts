@@ -16,41 +16,25 @@ export const canStartPull = (event: TouchEvent): boolean => {
   return true;
 };
 
-export function useAppUpdate() {
+/** An update found while the page opens can install itself: nothing has been
+ *  started yet. A link with a query or hash is left alone, as reloading would
+ *  lose what it asks for, such as a password reset. */
+export const canInstallOnOpen = ({ search, hash }: Pick<Location, 'search' | 'hash'>): boolean =>
+  search === '' && hash === '';
+
+/**
+ * Finds new versions of the app and installs them. Installing reloads the page,
+ * which would stop the click, so nothing is offered or pulled while `isBusy`.
+ */
+export function useAppUpdate(isBusy: boolean) {
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [isPutAway, setIsPutAway] = useState(false);
   const [pullProgress, setPullProgress] = useState(0); // 0–1
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
   const touchStartYRef = useRef<number | null>(null);
   const pullProgressRef = useRef(0);
-
-  // Listen for SW update events dispatched by index.tsx
-  useEffect(() => {
-    const handler = (event: Event) => {
-      const reg = (event as CustomEvent<ServiceWorkerRegistration>).detail;
-      registrationRef.current = reg;
-      setUpdateAvailable(true);
-    };
-    window.addEventListener('swUpdateAvailable', handler);
-
-    // That event fires only once, when the update finishes downloading. If the
-    // user reloaded without applying it, it is still waiting: offer it again.
-    let cancelled = false;
-    if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-      navigator.serviceWorker
-        .getRegistration()
-        .then(reg => {
-          if (cancelled || !reg?.waiting || !navigator.serviceWorker.controller) return;
-          registrationRef.current = reg;
-          setUpdateAvailable(true);
-        })
-        .catch(() => undefined);
-    }
-
-    return () => {
-      cancelled = true;
-      window.removeEventListener('swUpdateAvailable', handler);
-    };
-  }, []);
+  const isBusyRef = useRef(isBusy);
+  isBusyRef.current = isBusy;
 
   const applyUpdate = useCallback(() => {
     const waiting = registrationRef.current?.waiting;
@@ -67,12 +51,59 @@ export function useAppUpdate() {
     }
   }, []);
 
+  // Listen for SW update events dispatched by index.tsx
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const reg = (event as CustomEvent<ServiceWorkerRegistration>).detail;
+      registrationRef.current = reg;
+      setUpdateAvailable(true);
+    };
+    window.addEventListener('swUpdateAvailable', handler);
+
+    // That event fires only once, when the update finishes downloading. If the
+    // user left without applying it, it is still waiting: install it now.
+    let cancelled = false;
+    if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .getRegistration()
+        .then(reg => {
+          if (cancelled || !reg?.waiting || !navigator.serviceWorker.controller) return;
+          registrationRef.current = reg;
+          if (canInstallOnOpen(window.location) && !isBusyRef.current) applyUpdate();
+          else setUpdateAvailable(true);
+        })
+        .catch(() => undefined);
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('swUpdateAvailable', handler);
+    };
+  }, [applyUpdate]);
+
+  // Browsers look for an update when a page opens, but an installed app can stay
+  // open for days. Look again on every return to it, and offer again what was
+  // put away.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      setIsPutAway(false);
+      if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+      navigator.serviceWorker
+        .getRegistration()
+        .then(reg => reg?.update())
+        .catch(() => undefined); // Offline: the next return tries again
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
+
   // Pull-to-refresh gesture (touch devices only)
   useEffect(() => {
     if (!isTouchDevice()) return;
 
     const onTouchStart = (e: TouchEvent) => {
-      touchStartYRef.current = canStartPull(e) ? e.touches[0].clientY : null;
+      touchStartYRef.current = !isBusyRef.current && canStartPull(e) ? e.touches[0].clientY : null;
     };
 
     const onTouchMove = (e: TouchEvent) => {
@@ -107,5 +138,10 @@ export function useAppUpdate() {
     };
   }, [applyUpdate]);
 
-  return { updateAvailable, applyUpdate, pullProgress };
+  return {
+    isUpdateOffered: updateAvailable && !isPutAway && !isBusy,
+    putAwayUpdate: useCallback(() => setIsPutAway(true), []),
+    applyUpdate,
+    pullProgress,
+  };
 }

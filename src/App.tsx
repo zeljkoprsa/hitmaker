@@ -2,7 +2,7 @@ import { ThemeProvider } from '@emotion/react';
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Route, Routes } from 'react-router-dom';
 
-import { MetronomeProvider } from '@features/Metronome/context/MetronomeProvider';
+import { MetronomeProvider, useMetronome } from '@features/Metronome/context/MetronomeProvider';
 import Metronome from '@features/Metronome/Metronome';
 
 import { AccountPanel } from './components/AccountPanel';
@@ -15,6 +15,7 @@ import JournalView from './components/Journal/JournalView';
 import { ReflectionPrompt } from './components/Journal/ReflectionPrompt';
 import { SessionRunner } from './components/SessionRunner';
 import StageView from './components/StageView';
+import { UpdateBar } from './components/UpdateBar';
 import { AuthProvider } from './context/AuthContext';
 import { JournalProvider, useJournal } from './context/JournalContext';
 import { SessionProvider, useSession } from './context/SessionContext';
@@ -46,12 +47,17 @@ const AppInner: React.FC = () => {
   // metronome/session runs keep the RunnerBar pinned across every view.
   const isGuidedRun = Boolean(activeSession?.guided) && sessionPhase !== 'idle';
   const { pendingReflection } = useJournal();
-  // The note after a run takes the run bar's place
+  const { isPlaying } = useMetronome();
+  const { isUpdateOffered, putAwayUpdate, applyUpdate, pullProgress } = useAppUpdate(
+    isPlaying || sessionPhase !== 'idle'
+  );
+  const isUpdateShown = isUpdateOffered && pendingReflection === null;
+  // The note after a run and the update take the run bar's place
   const isRunBarShown =
     sessionPhase === 'running' ||
     sessionPhase === 'paused' ||
-    (sessionPhase === 'idle' && pendingReflection !== null);
-  const { updateAvailable, applyUpdate, pullProgress } = useAppUpdate();
+    (sessionPhase === 'idle' && pendingReflection !== null) ||
+    isUpdateShown;
 
   useEffect(() => {
     document.body.style.overscrollBehaviorY = 'contain';
@@ -94,46 +100,6 @@ const AppInner: React.FC = () => {
   return (
     <div className="app-shell">
       <GlobalPlaybackControls />
-      {/* Update banner */}
-      {updateAvailable && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            zIndex: 9999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '12px',
-            padding: '10px 16px',
-            background: '#1a1a1a',
-            borderBottom: '1px solid #333',
-            fontSize: '14px',
-            color: '#ccc',
-          }}
-        >
-          <span>New version available</span>
-          <button
-            onClick={applyUpdate}
-            style={{
-              background: '#F64105',
-              color: '#fff',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '4px 14px',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              minHeight: '28px',
-            }}
-          >
-            Update
-          </button>
-        </div>
-      )}
-
       {/* Pull-to-refresh indicator */}
       {pullProgress > 0 && (
         <div
@@ -145,7 +111,8 @@ const AppInner: React.FC = () => {
             zIndex: 9998,
             display: 'flex',
             justifyContent: 'center',
-            paddingTop: '8px',
+            // Below the iPhone's status bar
+            paddingTop: 'calc(8px + env(safe-area-inset-top, 0px))',
             pointerEvents: 'none',
             opacity: pullProgress,
             transform: `translateY(${pullProgress * 8}px)`,
@@ -195,6 +162,7 @@ const AppInner: React.FC = () => {
       />
       {/* Optional post-run reflection prompt (spec #6) */}
       <ReflectionPrompt />
+      {isUpdateShown && <UpdateBar onUpdate={applyUpdate} onPutAway={putAwayUpdate} />}
     </div>
   );
 };
