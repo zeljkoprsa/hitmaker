@@ -4,7 +4,14 @@ import React, { useEffect, useState } from 'react';
 
 import { useAuth } from '../../context/AuthContext';
 import { useMetronome } from '../../features/Metronome/context/MetronomeProvider';
-import { BookIcon, CalendarIcon, InboxIcon, MetronomeIcon, NoteIcon } from '../Sidebar/icons';
+import {
+  BookIcon,
+  CalendarIcon,
+  FeedbackIcon,
+  InboxIcon,
+  MetronomeIcon,
+  NoteIcon,
+} from '../Sidebar/icons';
 
 export type ViewType = 'metronome' | 'catalog' | 'sessions' | 'inbox' | 'journal' | 'guide';
 
@@ -33,6 +40,7 @@ interface AppNavProps {
   activeView: ViewType;
   onSetView: (v: ViewType) => void;
   onOpenAccount: () => void;
+  onOpenFeedback: () => void;
   accountActive: boolean;
 }
 
@@ -245,6 +253,7 @@ export const AppNav: React.FC<AppNavProps> = ({
   activeView,
   onSetView,
   onOpenAccount,
+  onOpenFeedback,
   accountActive,
 }) => {
   const { user } = useAuth();
@@ -304,6 +313,14 @@ export const AppNav: React.FC<AppNavProps> = ({
         ))}
         <RailSpacer />
         <RailButton
+          onClick={onOpenFeedback}
+          aria-label="Send feedback"
+          aria-haspopup="dialog"
+          data-tip="Send feedback"
+        >
+          <FeedbackIcon size={20} />
+        </RailButton>
+        <RailButton
           isActive={accountActive}
           onClick={onOpenAccount}
           aria-label="Account"
@@ -327,6 +344,10 @@ export const AppNav: React.FC<AppNavProps> = ({
             <TabLabel>{label}</TabLabel>
           </Tab>
         ))}
+        <Tab onClick={onOpenFeedback} aria-label="Send feedback" aria-haspopup="dialog">
+          <FeedbackIcon size={20} />
+          <TabLabel>Feedback</TabLabel>
+        </Tab>
         <Tab isActive={accountActive} onClick={onOpenAccount} aria-label="Account">
           {accountGlyph}
           <TabLabel>{user ? 'Account' : 'Sign in'}</TabLabel>
