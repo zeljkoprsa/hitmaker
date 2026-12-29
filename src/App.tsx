@@ -9,6 +9,7 @@ import { AccountPanel } from './components/AccountPanel';
 import { AppNav, ViewType } from './components/AppNav';
 import { ResetPasswordDialog } from './components/Auth/ResetPasswordDialog';
 import { CoachStage } from './components/CoachStage';
+import { FeedbackPanel } from './components/FeedbackPanel';
 import { GlobalPlaybackControls } from './components/GlobalPlaybackControls';
 import { GuideView } from './components/GuideView';
 import JournalView from './components/Journal/JournalView';
@@ -42,6 +43,7 @@ const AppInner: React.FC = () => {
   // (JAK-50). The metronome is one view alongside the Journal.
   const [activeView, setActiveView] = useState<ViewType>('metronome');
   const [accountOpen, setAccountOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [authView, setAuthView] = useState<'signin' | 'forgot'>('signin');
   const { sessionPhase, activeSession } = useSession();
   // A guided lesson run takes over center stage (CoachStage) regardless of
@@ -148,6 +150,10 @@ const AppInner: React.FC = () => {
           setAuthView('signin');
           setAccountOpen(true);
         }}
+        onOpenFeedback={() => {
+          track('opened view', { view: 'feedback' });
+          setFeedbackOpen(true);
+        }}
         accountActive={accountOpen}
       />
       <main className="stage">
@@ -160,6 +166,7 @@ const AppInner: React.FC = () => {
         onClose={() => setAccountOpen(false)}
         initialAuthView={authView}
       />
+      {feedbackOpen && <FeedbackPanel onClose={() => setFeedbackOpen(false)} />}
       <ResetPasswordDialog
         onRequestNewLink={() => {
           setAuthView('forgot');
