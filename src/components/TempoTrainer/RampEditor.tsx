@@ -1,8 +1,8 @@
 import styled from '@emotion/styled';
 import React, { useEffect, useRef, useState } from 'react';
 
-import { SubdivisionType } from '../../core/types/MetronomeTypes';
 import { TempoRamp } from '../../core/types/SessionTypes';
+import { NotePicker } from '../../features/Metronome/components/Controls/NotePicker';
 import { defaultRampName, describeRamp } from '../../features/Sessions/tempoTrainer';
 import { NumberField } from '../NumberField';
 
@@ -71,11 +71,6 @@ const Button = styled.button`
   font-weight: ${({ theme }) => theme.typography.fontWeights.medium};
   cursor: pointer;
 
-  &[aria-pressed='true'] {
-    background: rgba(246, 65, 5, 0.15);
-    color: ${({ theme }) => theme.colors.metronome.accent};
-  }
-
   &:disabled {
     opacity: 0.4;
     cursor: not-allowed;
@@ -103,12 +98,6 @@ const Summary = styled.p<{ isError?: boolean }>`
   font-family: ${({ theme }) => theme.typography.fontFamily.mono};
   color: ${({ isError }) => (isError ? 'var(--color-error)' : 'rgba(255, 255, 255, 0.6)')};
 `;
-
-const SUBDIVISIONS: { value: SubdivisionType; label: string }[] = [
-  { value: 'quarter', label: 'Quarter' },
-  { value: 'eighth', label: 'Eighth' },
-  { value: 'sixteenth', label: '16th' },
-];
 
 interface RampEditorProps {
   initialName: string;
@@ -198,17 +187,7 @@ export const RampEditor: React.FC<RampEditorProps> = ({
         </div>
       </Fields>
 
-      <Row role="group" aria-label="Notes">
-        {SUBDIVISIONS.map(({ value, label }) => (
-          <Button
-            key={value}
-            aria-pressed={ramp.subdivision === value}
-            onClick={() => set({ subdivision: value })}
-          >
-            {label}
-          </Button>
-        ))}
-      </Row>
+      <NotePicker value={ramp.subdivision} onChange={subdivision => set({ subdivision })} />
 
       {isInvalid ? (
         <Summary isError role="alert">

@@ -2,7 +2,10 @@
  * Type definitions for metronome-related entities
  */
 
-export type SubdivisionType = 'quarter' | 'eighth' | 'triplet' | 'sixteenth';
+export type NoteValue = 'quarter' | 'eighth' | 'triplet' | 'sixteenth';
+
+/** A note value, optionally with rests, such as 'triplet:101'. See notePattern.ts */
+export type SubdivisionType = NoteValue | `${NoteValue}:${string}`;
 
 export interface TimeSignature {
   beats: number;

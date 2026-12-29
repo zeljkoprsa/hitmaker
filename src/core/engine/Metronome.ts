@@ -17,6 +17,7 @@ import {
   MetronomeState,
   AccentLevel,
 } from '../types/MetronomeTypes';
+import { parseNotes } from '../utils/notePattern';
 import { getDefaultAccentPattern } from '../utils/timeSignatureUtils';
 export type { MetronomeConfig, MetronomeState };
 
@@ -408,13 +409,9 @@ export class Metronome {
   private scheduleTick(time: number): void {
     if (!this.audioContext) return;
 
-    // Determine accent level for this beat
-    const accentLevel = this.config.accents[this.currentBeat] ?? AccentLevel.Normal;
-
-    // Calculate beat duration in milliseconds
+    const { steps } = parseNotes(this.config.subdivision);
     const beatDuration = this.getBeatDuration();
 
-    // Create tick event
     const tickEvent: ITickEvent = {
       type: 'beat',
       timestamp: time,
@@ -423,101 +420,49 @@ export class Metronome {
       tempo: this.config.tempo,
       timeSignature: { ...this.config.timeSignature },
       subdivision: this.config.subdivision,
-      accentLevel,
+      // A beat that rests is still reported, so the display keeps the pulse
+      accentLevel: steps[0]
+        ? (this.config.accents[this.currentBeat] ?? AccentLevel.Normal)
+        : AccentLevel.Mute,
       beatDuration,
-      nextTickTime: time + 60 / this.config.tempo,
+      nextTickTime: time + beatDuration / 1000,
     };
 
-    // Get the active audio source from the registry
-    const activeSource = this.outputRegistry.getActiveSource();
+    this.emitTick(tickEvent);
+    this.queueUnheardBeat(tickEvent);
+    this.lastTickTime = time;
 
-    // Process tick on the active audio source
-    if (activeSource) {
-      logger.debug(
-        `Processing tick with ACTIVE audio source type: ${activeSource.type}, ID: ${activeSource.id}, enabled: ${activeSource.isEnabled}`
-      );
-      activeSource.processTick(tickEvent).catch(error => {
-        console.error('Error processing tick:', error);
-        this.notifyError(error);
+    steps.forEach((sounds, index) => {
+      if (index === 0 || !sounds) return;
+      const fraction = index / steps.length;
+      this.emitTick({
+        ...tickEvent,
+        timestamp: time + (beatDuration / 1000) * fraction,
+        beatNumber: tickEvent.beatNumber + fraction, // Fractional between beats
+        accentLevel: AccentLevel.Normal,
       });
-    } else if (this.audioSource) {
-      // Fall back to the original audio source if no active source is set
-      logger.debug(
-        `No active source found, falling back to original source type: ${this.audioSource.type}, ID: ${this.audioSource.id}, enabled: ${this.audioSource.isEnabled}`
-      );
-      this.audioSource.processTick(tickEvent).catch(error => {
-        console.error('Error processing tick:', error);
+    });
+  }
+
+  /** Hands a click to the audio source and tells the listeners. */
+  private emitTick(event: ITickEvent): void {
+    const source = this.outputRegistry.getActiveSource() ?? this.audioSource;
+    if (source) {
+      source.processTick(event).catch(error => {
+        logger.error('Error processing tick:', error);
         this.notifyError(error);
       });
     } else {
       logger.warn('No audio source available for tick');
     }
 
-    // Notify listeners
     this.tickCallbacks.forEach(callback => {
       try {
-        callback(tickEvent);
+        callback(event);
       } catch (error) {
         logger.error('Error in tick callback:', error);
       }
     });
-
-    this.queueUnheardBeat(tickEvent);
-
-    // Save last tick time
-    this.lastTickTime = time;
-
-    // Schedule subdivision ticks for eighth and sixteenth notes
-    if (this.config.subdivision === 'eighth' || this.config.subdivision === 'sixteenth') {
-      const beatDurationSec = this.getBeatDuration() / 1000;
-      const offsets = this.config.subdivision === 'sixteenth' ? [0.25, 0.5, 0.75] : [0.5];
-      const activeSourceForSubdivision = this.outputRegistry.getActiveSource();
-
-      for (const fraction of offsets) {
-        const subTime = time + beatDurationSec * fraction;
-
-        const subdivisionEvent: ITickEvent = {
-          type: 'beat',
-          timestamp: subTime,
-          beatNumber: this.currentBeat + 1.5, // Fractional beat number for subdivision
-          measureNumber: this.currentMeasure,
-          tempo: this.config.tempo,
-          timeSignature: { ...this.config.timeSignature },
-          subdivision: this.config.subdivision,
-          accentLevel: AccentLevel.Normal,
-          beatDuration,
-          nextTickTime: time + 60 / this.config.tempo,
-        };
-
-        if (activeSourceForSubdivision) {
-          logger.debug(
-            `Processing subdivision tick with ACTIVE audio source type: ${activeSourceForSubdivision.type}, ID: ${activeSourceForSubdivision.id}, enabled: ${activeSourceForSubdivision.isEnabled}`
-          );
-          activeSourceForSubdivision.processTick(subdivisionEvent).catch(error => {
-            console.error('Error processing subdivision tick:', error);
-            this.notifyError(error);
-          });
-        } else if (this.audioSource) {
-          logger.debug(
-            `No active source found for subdivision, falling back to original source type: ${this.audioSource.type}, ID: ${this.audioSource.id}, enabled: ${this.audioSource.isEnabled}`
-          );
-          this.audioSource.processTick(subdivisionEvent).catch(error => {
-            console.error('Error processing subdivision tick:', error);
-            this.notifyError(error);
-          });
-        } else {
-          logger.warn('No audio source available for subdivision tick');
-        }
-
-        this.tickCallbacks.forEach(callback => {
-          try {
-            callback(subdivisionEvent);
-          } catch (error) {
-            logger.error('Error in subdivision tick callback:', error);
-          }
-        });
-      }
-    }
   }
 
   /**
