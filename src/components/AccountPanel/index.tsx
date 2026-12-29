@@ -46,7 +46,7 @@ const Panel = styled.div`
   flex-direction: column;
   animation: ${slideIn} 240ms cubic-bezier(0.16, 1, 0.3, 1);
   padding-top: env(safe-area-inset-top, 0);
-  padding-bottom: env(safe-area-inset-bottom, 0);
+  padding-bottom: var(--safe-area-bottom);
 `;
 
 const Head = styled.div`
@@ -97,7 +97,7 @@ const Divider = styled.div`
 
 const Footer = styled.div`
   flex-shrink: 0;
-  padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0));
+  padding: 12px 20px calc(12px + var(--safe-area-bottom));
   border-top: 1px solid rgba(255, 255, 255, 0.06);
 `;
 
