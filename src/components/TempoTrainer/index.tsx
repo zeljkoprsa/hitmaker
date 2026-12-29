@@ -2,8 +2,9 @@ import { keyframes } from '@emotion/react';
 import styled from '@emotion/styled';
 import React, { useEffect, useState } from 'react';
 
-import TempoTrainerForm from '../LeftSidebar/TempoTrainerForm';
 import { BoltIcon, XIcon } from '../Sidebar/icons';
+
+import { RampLibrary } from './RampLibrary';
 
 /** Tempo Trainer as a metronome mode: a quiet launcher button rendered under
  *  the metronome controls that opens the trainer configuration in a modal. */
@@ -143,7 +144,7 @@ export const TempoTrainerMode: React.FC = () => {
             <DialogClose onClick={() => setIsOpen(false)} aria-label="Close">
               <XIcon size={14} />
             </DialogClose>
-            <TempoTrainerForm onStart={() => setIsOpen(false)} onCancel={() => setIsOpen(false)} />
+            <RampLibrary onStart={() => setIsOpen(false)} />
           </Dialog>
         </Overlay>
       )}

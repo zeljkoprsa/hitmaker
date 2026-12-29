@@ -1,8 +1,8 @@
 import styled from '@emotion/styled';
 import React from 'react';
 
-import TempoTrainerForm from '../../../../components/LeftSidebar/TempoTrainerForm';
 import { BoltIcon } from '../../../../components/Sidebar/icons';
+import { RampLibrary } from '../../../../components/TempoTrainer/RampLibrary';
 import { getSoundById, SOUNDS } from '../../../../core/types/SoundTypes';
 import { getPresetsForTimeSignature } from '../../../../core/utils/timeSignatureUtils';
 import { useMetronome } from '../../context/MetronomeProvider';
@@ -79,22 +79,6 @@ const SliderCell = styled.div`
     height: 44px;
     margin: 0;
     accent-color: ${({ theme }) => theme.colors.metronome.accent};
-  }
-`;
-
-const TrainerFrame = styled.div`
-  padding: 0 8px;
-
-  /* iPhones zoom the page when a focused field has text under 16px */
-  && input {
-    font-size: 16px;
-    min-height: 44px;
-    box-sizing: border-box;
-  }
-
-  && button {
-    min-width: 44px;
-    min-height: 44px;
   }
 `;
 
@@ -226,9 +210,7 @@ const SoundOptions: React.FC = () => {
 const PracticeOptions: React.FC<{ onClose: () => void }> = ({ onClose }) => (
   <Section>
     <SectionLabel>Tempo Trainer</SectionLabel>
-    <TrainerFrame>
-      <TempoTrainerForm onStart={onClose} onCancel={onClose} />
-    </TrainerFrame>
+    <RampLibrary onStart={onClose} />
   </Section>
 );
 

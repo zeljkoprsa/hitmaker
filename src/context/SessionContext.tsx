@@ -1,4 +1,12 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { PracticeSession, SessionBlock } from '../core/types/SessionTypes';
 import { buildJournalEntry } from '../core/utils/journalEntry';
@@ -15,10 +23,13 @@ const COUNTDOWN_START = 5;
 
 export type SessionPhase = 'idle' | 'preview' | 'countdown' | 'running' | 'paused';
 
+/** What the user edits; ids and timestamps are ours. */
+type SessionInput = Pick<PracticeSession, 'name' | 'blocks' | 'ramp' | 'rampSummary'>;
+
 interface SessionContextType {
   sessions: PracticeSession[];
-  createSession: (data: Pick<PracticeSession, 'name' | 'blocks'>) => PracticeSession;
-  updateSession: (id: string, data: Pick<PracticeSession, 'name' | 'blocks'>) => void;
+  createSession: (data: SessionInput) => PracticeSession;
+  updateSession: (id: string, data: SessionInput) => void;
   deleteSession: (id: string) => void;
   duplicateSession: (source: PracticeSession) => PracticeSession;
   activeSession: PracticeSession | null;
@@ -38,11 +49,12 @@ interface SessionContextType {
 const SessionContext = createContext<SessionContextType | undefined>(undefined);
 
 export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { data: sessions, setData: setSessions } = useSyncedDoc<PracticeSession>(
+  const { data: storedSessions, setData: setSessions } = useSyncedDoc<PracticeSession>(
     'sessions',
     STORAGE_KEY,
     mergeSessionSets
   );
+  const sessions = useMemo(() => storedSessions.filter(s => !s.deletedAt), [storedSessions]);
   const [activeSession, setActiveSession] = useState<PracticeSession | null>(null);
   const [currentBlockIndex, setCurrentBlockIndex] = useState(0);
   const [blockStartedAt, setBlockStartedAt] = useState<Date | null>(null);
@@ -95,7 +107,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // --- CRUD ---
 
   const createSession = useCallback(
-    (data: Pick<PracticeSession, 'name' | 'blocks'>): PracticeSession => {
+    (data: SessionInput): PracticeSession => {
       const session: PracticeSession = {
         ...data,
         id: crypto.randomUUID(),
@@ -109,7 +121,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const updateSession = useCallback(
-    (id: string, data: Pick<PracticeSession, 'name' | 'blocks'>): void => {
+    (id: string, data: SessionInput): void => {
       setSessions(prev =>
         prev.map(s => (s.id === id ? { ...s, ...data, updatedAt: new Date().toISOString() } : s))
       );
@@ -119,7 +131,10 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const deleteSession = useCallback(
     (id: string): void => {
-      setSessions(prev => prev.filter(s => s.id !== id));
+      const now = new Date().toISOString();
+      setSessions(prev =>
+        prev.map(s => (s.id === id ? { ...s, blocks: [], deletedAt: now, updatedAt: now } : s))
+      );
     },
     [setSessions]
   );
