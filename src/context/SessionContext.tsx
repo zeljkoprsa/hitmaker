@@ -8,7 +8,7 @@ import React, {
   useState,
 } from 'react';
 
-import { PracticeSession, SessionBlock } from '../core/types/SessionTypes';
+import { MetronomeSetup, PracticeSession, SessionBlock } from '../core/types/SessionTypes';
 import { buildJournalEntry } from '../core/utils/journalEntry';
 import { blockAutoAdvances, blockDrivesMetronome } from '../core/utils/sessionBlocks';
 import { useMetronome } from '../features/Metronome/context/MetronomeProvider';
@@ -24,10 +24,13 @@ const COUNTDOWN_START = 5;
 export type SessionPhase = 'idle' | 'preview' | 'countdown' | 'running' | 'paused';
 
 /** What the user edits; ids and timestamps are ours. */
-type SessionInput = Pick<PracticeSession, 'name' | 'blocks' | 'ramp' | 'rampSummary'>;
+type SessionInput = Pick<PracticeSession, 'name' | 'blocks' | 'ramp' | 'rampSummary' | 'setup'>;
+
+export type SavedSetup = PracticeSession & { setup: MetronomeSetup };
 
 interface SessionContextType {
   sessions: PracticeSession[];
+  setups: SavedSetup[];
   createSession: (data: SessionInput) => PracticeSession;
   updateSession: (id: string, data: SessionInput) => void;
   deleteSession: (id: string) => void;
@@ -54,7 +57,14 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     STORAGE_KEY,
     mergeSessionSets
   );
-  const sessions = useMemo(() => storedSessions.filter(s => !s.deletedAt), [storedSessions]);
+  const sessions = useMemo(
+    () => storedSessions.filter(s => !s.deletedAt && !s.setup),
+    [storedSessions]
+  );
+  const setups = useMemo(
+    () => storedSessions.filter((s): s is SavedSetup => !s.deletedAt && Boolean(s.setup)),
+    [storedSessions]
+  );
   const [activeSession, setActiveSession] = useState<PracticeSession | null>(null);
   const [currentBlockIndex, setCurrentBlockIndex] = useState(0);
   const [blockStartedAt, setBlockStartedAt] = useState<Date | null>(null);
@@ -309,6 +319,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     <SessionContext.Provider
       value={{
         sessions,
+        setups,
         createSession,
         updateSession,
         deleteSession,

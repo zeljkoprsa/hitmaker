@@ -4,16 +4,19 @@ import React, { useEffect, useRef, useState } from 'react';
 import { TempoRamp } from '../../core/types/SessionTypes';
 import { NotePicker } from '../../features/Metronome/components/Controls/NotePicker';
 import { defaultRampName, describeRamp } from '../../features/Sessions/tempoTrainer';
+import {
+  Button,
+  fieldStyle,
+  Form,
+  Label,
+  Row,
+  SaveButton,
+  TextButton,
+  TextInput,
+} from '../libraryStyles';
 import { NumberField } from '../NumberField';
 
 import { RampChart } from './RampChart';
-
-const Form = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  outline: none;
-`;
 
 const Fields = styled.div`
   display: grid;
@@ -21,70 +24,9 @@ const Fields = styled.div`
   gap: 12px var(--spacing-xs);
 `;
 
-const Label = styled.label`
-  display: block;
-  margin: 0 0 6px 8px;
-  font-size: ${({ theme }) => theme.typography.fontSizes.xs};
-  color: rgba(255, 255, 255, 0.6);
-`;
-
-/* 16px text: iPhones zoom the page when a focused field is smaller */
-const fieldStyle = `
-  width: 100%;
-  height: 48px;
-  box-sizing: border-box;
-  padding: 0 12px;
-  background: rgba(0, 0, 0, 0.25);
-  border: 1px solid transparent;
-  border-radius: var(--radius-xs);
-  color: inherit;
-  font-size: 16px;
-  outline: none;
-
-  &:focus {
-    border-color: var(--color-accent);
-  }
-`;
-
-const TextInput = styled.input`
-  ${fieldStyle}
-`;
-
 const NumberInput = styled(NumberField)`
   ${fieldStyle}
   font-family: ${({ theme }) => theme.typography.fontFamily.mono};
-`;
-
-const Row = styled.div`
-  display: flex;
-  gap: var(--spacing-xs);
-`;
-
-const Button = styled.button`
-  flex: 1;
-  min-height: 48px;
-  border: none;
-  border-radius: var(--radius-xs);
-  background: ${({ theme }) => theme.colors.metronome.buttonBackground};
-  color: inherit;
-  font-size: ${({ theme }) => theme.typography.fontSizes.md};
-  font-weight: ${({ theme }) => theme.typography.fontWeights.medium};
-  cursor: pointer;
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-`;
-
-const SaveButton = styled(Button)`
-  color: ${({ theme }) => theme.colors.metronome.accent};
-`;
-
-const TextButton = styled(Button)`
-  background: none;
-  font-size: ${({ theme }) => theme.typography.fontSizes.sm};
-  color: rgba(255, 255, 255, 0.6);
 `;
 
 const Preview = styled.div`

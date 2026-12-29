@@ -1,12 +1,14 @@
 import styled from '@emotion/styled';
 import React from 'react';
 
-import { BoltIcon } from '../../../../components/Sidebar/icons';
+import { SetupLibrary } from '../../../../components/SetupLibrary';
+import { BoltIcon, BookmarkIcon } from '../../../../components/Sidebar/icons';
 import { RampLibrary } from '../../../../components/TempoTrainer/RampLibrary';
 import { useTimeLeft, useTimer } from '../../../../context/TimerContext';
 import { getSoundById, SOUNDS } from '../../../../core/types/SoundTypes';
 import { getPresetsForTimeSignature } from '../../../../core/utils/timeSignatureUtils';
 import { useMetronome } from '../../context/MetronomeProvider';
+import { useSetups } from '../../useSetups';
 import { MeterStepper } from '../Controls/MeterStepper';
 import { NoteGlyph } from '../Controls/NoteGlyph';
 import { NotePicker } from '../Controls/NotePicker';
@@ -60,10 +62,21 @@ const Value = styled.span`
   animation: rise-in 220ms var(--transition-timing-settle);
 `;
 
-const RhythmValue = styled(Value)`
+const RhythmValue = styled(Value)<{ isLong: boolean }>`
   display: flex;
   align-items: center;
   font-family: ${({ theme }) => theme.typography.fontFamily.mono};
+
+  /* 12/8 and longer, on the narrow buttons of small phones */
+  @container (max-width: 100px) {
+    font-size: ${({ isLong }) => isLong && '12px'};
+    gap: ${({ isLong }) => isLong && '2px'};
+
+    svg {
+      height: ${({ isLong }) => isLong && '20px'};
+      width: ${({ isLong }) => isLong && 'auto'};
+    }
+  }
 `;
 
 const TimeLeft = styled(Value)`
@@ -73,7 +86,10 @@ const TimeLeft = styled(Value)`
 const RhythmSummary: React.FC = () => {
   const { timeSignature, subdivision } = useMetronome();
   return (
-    <RhythmValue key={`${timeSignature.beats}/${timeSignature.noteValue} ${subdivision}`}>
+    <RhythmValue
+      key={`${timeSignature.beats}/${timeSignature.noteValue} ${subdivision}`}
+      isLong={timeSignature.beats > 9}
+    >
       {timeSignature.beats}/{timeSignature.noteValue}
       <NoteGlyph value={subdivision} height={28} />
     </RhythmValue>
@@ -203,6 +219,26 @@ const PracticeOptions: React.FC<{ onClose: () => void }> = ({ onClose }) => (
   </>
 );
 
+const SetupName = styled(Value)`
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`;
+
+/* The name shows for as long as the metronome matches the setup */
+const SetupsSummary: React.FC = () => {
+  const { active } = useSetups();
+  if (!active) return <BookmarkIcon size={20} />;
+  return <SetupName key={active.id}>{active.name}</SetupName>;
+};
+
+const SetupsOptions: React.FC<{ onClose: () => void }> = ({ onClose }) => (
+  <Section>
+    <SetupLibrary onOpen={onClose} />
+  </Section>
+);
+
 export interface OptionGroup {
   id: string;
   title: string;
@@ -220,4 +256,5 @@ export const OPTION_GROUPS: OptionGroup[] = [
     Summary: PracticeSummary,
     Options: PracticeOptions,
   },
+  { id: 'setups', title: 'Setups', Summary: SetupsSummary, Options: SetupsOptions },
 ];

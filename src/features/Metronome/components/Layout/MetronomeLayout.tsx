@@ -165,12 +165,16 @@ const BigTempoInput = styled(TempoInput)`
 `;
 
 const GroupButton = styled(CellButton)`
+  container-type: inline-size;
   flex-direction: column;
   gap: 2px;
 `;
 
 const GroupValue = styled.span`
+  max-width: 100%;
   height: 28px;
+  padding: 0 6px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   font-size: ${({ theme }) => theme.typography.fontSizes.md};
