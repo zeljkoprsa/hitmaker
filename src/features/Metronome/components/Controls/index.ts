@@ -4,7 +4,7 @@ import { AccentControl } from './AccentControl';
 import { StartStopButton } from './StartStopButton';
 import { SubdivisionControl } from './SubdivisionControl';
 import { TapTempoControl } from './TapTempoControl';
-import { TempoControl } from './TempoControl';
+import { TempoDial } from './TempoDial';
 import TempoDisplay from './TempoDisplay';
 import { TimeSignatureControl } from './TimeSignatureControl';
 import { VolumeControl } from './VolumeControl';
@@ -12,7 +12,7 @@ import { VolumeControl } from './VolumeControl';
 // Export components individually
 export {
   StartStopButton,
-  TempoControl,
+  TempoDial,
   TempoDisplay,
   TimeSignatureControl,
   SubdivisionControl,
@@ -24,7 +24,7 @@ export {
 // Export as namespace object
 export const Controls = {
   StartStopButton,
-  TempoControl,
+  TempoDial,
   TempoDisplay,
   TimeSignatureControl,
   SubdivisionControl,

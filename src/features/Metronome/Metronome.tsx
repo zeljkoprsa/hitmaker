@@ -73,16 +73,6 @@ const Metronome: React.FC = () => {
             onApplyPreset={setAccents}
           />
 
-          {/* Playback controls group */}
-          <div className={styles.playbackControls}>
-            <div className={styles.startStopControl}>
-              <Controls.StartStopButton isPlaying={isPlaying} togglePlay={togglePlay} />
-            </div>
-            <div className={styles.tapTempoControl}>
-              <Controls.TapTempoControl />
-            </div>
-          </div>
-
           {/* Tempo section with adjacent controls */}
           <div className={styles.tempoSection}>
             <div className={styles.timeSignatureControl}>
@@ -104,9 +94,16 @@ const Metronome: React.FC = () => {
             </div>
           </div>
 
-          {/* Tempo slider */}
-          <div className={styles.tempoSlider}>
-            <Controls.TempoControl tempo={tempo} setTempo={setTempo} />
+          {/* The tempo dial, with play in its middle, and tap tempo */}
+          <div className={styles.playbackControls}>
+            <div className={styles.tempoDial}>
+              <Controls.TempoDial tempo={tempo} setTempo={setTempo}>
+                <Controls.StartStopButton isPlaying={isPlaying} togglePlay={togglePlay} />
+              </Controls.TempoDial>
+            </div>
+            <div className={styles.tapTempoControl}>
+              <Controls.TapTempoControl />
+            </div>
           </div>
 
           {/* Tempo Trainer mode launcher */}

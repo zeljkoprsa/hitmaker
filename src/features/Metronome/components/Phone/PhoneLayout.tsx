@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { useHoldRepeat } from '../../../../hooks/useHoldRepeat';
 import { useTapTempo } from '../../../../hooks/useTapTempo';
 import { useMetronome } from '../../context/MetronomeProvider';
-import { TempoControl } from '../Controls/TempoControl';
+import { TempoDial } from '../Controls/TempoDial';
 import {
   clampTempo,
   MAX_TEMPO,
@@ -26,9 +26,15 @@ const Layout = styled.div`
   width: 100%;
   height: 100%;
   display: grid;
-  grid-template-rows: minmax(88px, 1fr) clamp(88px, 28vw, 120px) 64px 64px 104px;
+  /* The dial's row stays shorter than its cell is wide, so the dial is round */
+  --dial-row: clamp(176px, 34vh, min(64vw, 270px));
+  grid-template-rows: minmax(76px, 1fr) clamp(88px, 28vw, 120px) 64px var(--dial-row);
   gap: var(--spacing-xs);
   color: ${({ theme }) => theme.colors.metronome.primary};
+
+  @supports (height: 100dvh) {
+    --dial-row: clamp(176px, 34dvh, min(64vw, 270px));
+  }
 `;
 
 const Row = styled.div<{ columns: string }>`
@@ -113,12 +119,19 @@ const GroupTitle = styled.span`
   color: rgba(255, 255, 255, 0.6);
 `;
 
-const PlayButton = styled(CellButton)`
+const DialCell = styled(Cell)`
+  padding: 8px;
   border-bottom-left-radius: var(--radius-curved);
+`;
+
+const PlayButton = styled(CellButton)`
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
 
   img {
-    width: 82px;
-    height: 82px;
+    width: 100%;
+    height: 100%;
   }
 `;
 
@@ -127,7 +140,7 @@ const TapButton = styled(CellButton)`
 `;
 
 const TapPill = styled.span<{ isActive: boolean }>`
-  width: 118px;
+  width: min(118px, 100% - 16px);
   height: 56px;
   display: flex;
   align-items: center;
@@ -177,10 +190,6 @@ export const PhoneLayout: React.FC<{ currentBeat: number }> = ({ currentBeat }) 
         </StepButton>
       </Row>
 
-      <Cell>
-        <TempoControl tempo={tempo} setTempo={setTempo} />
-      </Cell>
-
       <Row columns={`repeat(${OPTION_GROUPS.length}, minmax(0, 1fr))`}>
         {OPTION_GROUPS.map(({ id, title, Summary }) => (
           <GroupButton key={id} onClick={() => setOpenGroupId(id)} aria-haspopup="dialog">
@@ -192,14 +201,18 @@ export const PhoneLayout: React.FC<{ currentBeat: number }> = ({ currentBeat }) 
         ))}
       </Row>
 
-      <Row columns="1fr 1fr">
-        <PlayButton onClick={togglePlay} aria-label={isPlaying ? 'Stop' : 'Start'}>
-          <img
-            src={`/assets/images/${isPlaying ? 'pause' : 'play'}-button_metronome.svg`}
-            alt=""
-            draggable={false}
-          />
-        </PlayButton>
+      <Row columns="2fr 1fr">
+        <DialCell>
+          <TempoDial tempo={tempo} setTempo={setTempo}>
+            <PlayButton onClick={togglePlay} aria-label={isPlaying ? 'Stop' : 'Start'}>
+              <img
+                src={`/assets/images/${isPlaying ? 'pause' : 'play'}-button_metronome.svg`}
+                alt=""
+                draggable={false}
+              />
+            </PlayButton>
+          </TempoDial>
+        </DialCell>
         {/* Counts from the moment the finger lands, not when it lifts */}
         <TapButton
           onPointerDown={onTap}
