@@ -108,7 +108,7 @@ textarea {
   animation: fade-in 180ms ease-out;
 }
 
-/* Metronome view: slim brand header on top, metronome centered below */
+/* Metronome view: the metronome, centered on big screens */
 .metronome-view {
   display: flex;
   flex-direction: column;
@@ -130,7 +130,7 @@ textarea {
   --view-height: calc(var(--vh, 1vh) * 100);
   height: calc(var(--view-height) - var(--app-bottom-nav) - env(safe-area-inset-top, 0px));
   box-sizing: border-box;
-  padding-bottom: 8px;
+  padding-bottom: var(--spacing-xs);
   transition: padding-bottom 260ms var(--transition-timing-settle);
 }
 
@@ -140,36 +140,16 @@ textarea {
   }
 }
 
+/* The rail replaces the tab bar, so the window's edge is just below */
+@media (min-width: 1024px) {
+  .metronome-view {
+    padding-bottom: 16px;
+  }
+}
+
 /* The run bar covers the bottom of the view */
-.metronome-view--run {
-  padding-bottom: 68px;
-}
-
-@media (max-width: 540px) {
-  .metronome-view > header {
-    box-sizing: border-box;
-    height: 44px;
-    padding: 10px 16px;
-    overflow: hidden;
-    transition:
-      height 260ms var(--transition-timing-settle),
-      padding 260ms var(--transition-timing-settle),
-      opacity 160ms ease;
-  }
-
-  .metronome-view--run > header {
-    height: 0;
-    padding-top: 0;
-    padding-bottom: 0;
-    opacity: 0;
-  }
-}
-
-/* Low screens, such as a phone on its side, have no room for the logo */
-@media (max-height: 600px) {
-  .metronome-view > header {
-    display: none;
-  }
+.metronome-view.metronome-view--run {
+  padding-bottom: 64px;
 }
 
 @supports not (height: 100dvh) {

@@ -10,7 +10,6 @@ import { AppNav, ViewType } from './components/AppNav';
 import { ResetPasswordDialog } from './components/Auth/ResetPasswordDialog';
 import { CoachStage } from './components/CoachStage';
 import { GlobalPlaybackControls } from './components/GlobalPlaybackControls';
-import { Header } from './components/Header';
 import JournalView from './components/Journal/JournalView';
 import { ReflectionPrompt } from './components/Journal/ReflectionPrompt';
 import { SessionRunner } from './components/SessionRunner';
@@ -75,7 +74,6 @@ const AppInner: React.FC = () => {
       default:
         return (
           <div className={`metronome-view${isRunBarShown ? ' metronome-view--run' : ''}`}>
-            <Header />
             <div className="metronome-slot">
               <Metronome />
             </div>

@@ -59,7 +59,7 @@ const Sheet = styled.div<{ isClosing: boolean }>`
   overscroll-behavior: contain;
   padding: 0 16px calc(24px + env(safe-area-inset-bottom, 0px));
   background: var(--color-neutral-900);
-  border-radius: var(--radius-curved) var(--radius-curved) 0 0;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
   box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.5);
   color: ${({ theme }) => theme.colors.metronome.primary};
   outline: none;
@@ -72,7 +72,7 @@ const Sheet = styled.div<{ isClosing: boolean }>`
     width: 560px;
     margin-bottom: 24px;
     padding-bottom: 32px;
-    border-radius: var(--radius-curved);
+    border-radius: var(--radius-xs);
   }
 
   @media (min-width: 541px) and (max-height: 500px) {
@@ -88,9 +88,7 @@ const SheetHeader = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  /* Clears the curved corners */
-  padding: 16px 16px 8px 24px;
-  margin: 0 -8px;
+  padding: 16px 0 8px 8px;
   background: var(--color-neutral-900);
 `;
 

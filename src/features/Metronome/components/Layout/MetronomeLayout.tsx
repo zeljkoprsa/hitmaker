@@ -21,7 +21,7 @@ import { OptionPanel } from './OptionPanel';
 /* Phones on their side, and windows about as low */
 const SIDEWAYS = '@media (min-width: 541px) and (max-height: 500px)';
 
-/* One layout for every screen: cells 2px apart inside curved outer corners.
+/* One layout for every screen: a grid of cells 2px apart.
    It fills the height it is given, up to a comfortable size on big screens. */
 const Layout = styled.div`
   width: 100%;
@@ -35,8 +35,6 @@ const Layout = styled.div`
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(76px, 1fr) clamp(88px, 28vw, 120px) 64px var(--dial-row);
   gap: var(--spacing-xs);
-  overflow: hidden;
-  border-radius: var(--radius-curved);
   color: ${({ theme }) => theme.colors.metronome.primary};
 
   @supports (height: 100dvh) {
@@ -73,6 +71,38 @@ const Cell = styled.div`
 
 const BeatCell = styled(Cell)`
   grid-area: beats;
+  position: relative;
+  container-type: size;
+`;
+
+/* The beats fade into the page at the top, which is where the logo sits.
+   Beats can still be tapped through it. */
+const Brand = styled.div`
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(112px, 60%);
+  padding: 16px;
+  box-sizing: border-box;
+  background: linear-gradient(
+    to bottom,
+    var(--color-neutral-900) 0,
+    rgba(28, 28, 28, 0.8) 36%,
+    rgba(28, 28, 28, 0) 100%
+  );
+  pointer-events: none;
+
+  img {
+    display: block;
+    height: 24px;
+    transition: opacity 160ms ease;
+  }
+
+  /* A practice run on a small phone leaves the beats too little height */
+  @container (max-height: 110px) {
+    img {
+      opacity: 0;
+    }
+  }
 `;
 
 const CellButton = styled(Cell.withComponent('button'))`
@@ -206,6 +236,9 @@ export const MetronomeLayout: React.FC<{ currentBeat: number }> = ({ currentBeat
           accents={accents}
           onToggleAccent={toggleAccent}
         />
+        <Brand>
+          <img src="/hitmaker-logo.svg" alt="Hitmaker" draggable={false} />
+        </Brand>
       </BeatCell>
 
       <Row area="tempo" columns="1fr 2fr 1fr">
