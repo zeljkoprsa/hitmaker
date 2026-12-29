@@ -73,7 +73,8 @@ export const InputGroup = styled.div`
     border-radius: ${({ theme }) => theme.borders.radius.md};
     padding: 10px 12px;
     color: ${({ theme }) => theme.colors.metronome.primary};
-    font-size: ${({ theme }) => theme.typography.fontSizes.sm};
+    /* iPhones zoom the page into a field with smaller text */
+    font-size: 16px;
     font-family: ${({ theme }) => theme.typography.fontFamily.base};
     outline: none;
     transition:
