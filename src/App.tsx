@@ -10,13 +10,12 @@ import { AppNav, ViewType } from './components/AppNav';
 import { ResetPasswordDialog } from './components/Auth/ResetPasswordDialog';
 import { CoachStage } from './components/CoachStage';
 import { GlobalPlaybackControls } from './components/GlobalPlaybackControls';
-import { Header } from './components/Header';
 import JournalView from './components/Journal/JournalView';
 import { ReflectionPrompt } from './components/Journal/ReflectionPrompt';
 import { SessionRunner } from './components/SessionRunner';
 import StageView from './components/StageView';
 import { AuthProvider } from './context/AuthContext';
-import { JournalProvider } from './context/JournalContext';
+import { JournalProvider, useJournal } from './context/JournalContext';
 import { SessionProvider, useSession } from './context/SessionContext';
 import { ToastProvider } from './context/ToastContext';
 import { useAppUpdate } from './hooks/useAppUpdate';
@@ -44,7 +43,12 @@ const AppInner: React.FC = () => {
   // the selected view — the immersive case of the same swap pattern. Ordinary
   // metronome/session runs keep the RunnerBar pinned across every view.
   const isGuidedRun = Boolean(activeSession?.guided) && sessionPhase !== 'idle';
-  const isRunBarShown = sessionPhase === 'running' || sessionPhase === 'paused';
+  const { pendingReflection } = useJournal();
+  // The note after a run takes the run bar's place
+  const isRunBarShown =
+    sessionPhase === 'running' ||
+    sessionPhase === 'paused' ||
+    (sessionPhase === 'idle' && pendingReflection !== null);
   const { updateAvailable, applyUpdate, pullProgress } = useAppUpdate();
 
   useEffect(() => {
@@ -75,7 +79,6 @@ const AppInner: React.FC = () => {
       default:
         return (
           <div className={`metronome-view${isRunBarShown ? ' metronome-view--run' : ''}`}>
-            <Header />
             <div className="metronome-slot">
               <Metronome />
             </div>

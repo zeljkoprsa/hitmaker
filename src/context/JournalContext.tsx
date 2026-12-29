@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 
 import { JournalEntry } from '../core/types/JournalTypes';
 import { mergeEntries } from '../core/utils/journalEntry';
+import { usePersistentState } from '../hooks/usePersistentState';
 import { supabase } from '../lib/supabase';
 import { fetchRemoteEntries, pushEntries } from '../utils/journalSync';
 
@@ -32,13 +33,16 @@ const saveLocal = (entries: JournalEntry[]): void => {
 
 interface JournalContextType {
   entries: JournalEntry[];
-  /** Append a freshly-logged run and surface it for an optional reflection. */
+  /** Append a freshly-logged run, and offer a note on it if the setting is on. */
   addEntry: (entry: JournalEntry) => void;
   /** Add/edit/clear an entry's reflection (empty string clears it). */
   updateReflection: (id: string, text: string) => void;
   /** The just-logged entry awaiting the optional post-run prompt, if any. */
   pendingReflection: JournalEntry | null;
   dismissReflection: () => void;
+  /** Setting, kept on this device: offer a note after each run. Off by default. */
+  asksForNote: boolean;
+  setAsksForNote: (asks: boolean) => void;
 }
 
 const JournalContext = createContext<JournalContextType | undefined>(undefined);
@@ -53,6 +57,7 @@ const JournalContext = createContext<JournalContextType | undefined>(undefined);
 export const JournalProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [entries, setEntries] = useState<JournalEntry[]>(loadLocal);
   const [pendingReflection, setPendingReflection] = useState<JournalEntry | null>(null);
+  const [asksForNote, setAsksForNote] = usePersistentState('hitmaker_ask_for_note', false);
   const { user, cloudSyncEnabled } = useAuth();
 
   const syncEnabled = Boolean(user) && cloudSyncEnabled;
@@ -108,10 +113,10 @@ export const JournalProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const addEntry = useCallback(
     (entry: JournalEntry) => {
       setEntries(prev => [{ ...entry, synced: false }, ...prev].sort(byEndedDesc));
-      setPendingReflection(entry);
+      if (asksForNote) setPendingReflection(entry);
       setTimeout(() => flushOutbox(), 0);
     },
-    [flushOutbox]
+    [flushOutbox, asksForNote]
   );
 
   const updateReflection = useCallback(
@@ -138,7 +143,15 @@ export const JournalProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   return (
     <JournalContext.Provider
-      value={{ entries, addEntry, updateReflection, pendingReflection, dismissReflection }}
+      value={{
+        entries,
+        addEntry,
+        updateReflection,
+        pendingReflection,
+        dismissReflection,
+        asksForNote,
+        setAsksForNote,
+      }}
     >
       {children}
     </JournalContext.Provider>

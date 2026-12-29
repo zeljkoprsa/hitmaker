@@ -231,7 +231,8 @@ const ReflectionArea = styled.textarea`
   border-radius: ${({ theme }) => theme.borders.radius.sm};
   padding: 8px 10px;
   color: ${({ theme }) => theme.colors.metronome.primary};
-  font-size: ${({ theme }) => theme.typography.fontSizes.xs};
+  /* iPhones zoom the page into a field with smaller text */
+  font-size: 16px;
   font-family: ${({ theme }) => theme.typography.fontFamily.base};
   line-height: 1.5;
   outline: none;

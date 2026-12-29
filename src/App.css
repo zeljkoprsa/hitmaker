@@ -14,6 +14,30 @@
     'Geist Mono', ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
 }
 
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Near zero rather than none, so anything waiting for an animation still ends */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 body {
   margin: 0;
   padding: 0;
@@ -79,7 +103,12 @@ textarea {
   flex-direction: column;
 }
 
-/* Metronome view: slim brand header on top, metronome centered below */
+/* Opacity only: a transform would move the fixed bars inside a view */
+.stage__view > * {
+  animation: fade-in 180ms ease-out;
+}
+
+/* Metronome view: the metronome, centered on big screens */
 .metronome-view {
   display: flex;
   flex-direction: column;
@@ -101,7 +130,8 @@ textarea {
   --view-height: calc(var(--vh, 1vh) * 100);
   height: calc(var(--view-height) - var(--app-bottom-nav) - env(safe-area-inset-top, 0px));
   box-sizing: border-box;
-  padding-bottom: 8px;
+  padding-bottom: var(--spacing-xs);
+  transition: padding-bottom 260ms var(--transition-timing-settle);
 }
 
 @supports (height: 100dvh) {
@@ -110,26 +140,16 @@ textarea {
   }
 }
 
+/* The rail replaces the tab bar, so the window's edge is just below */
+@media (min-width: 1024px) {
+  .metronome-view {
+    padding-bottom: 16px;
+  }
+}
+
 /* The run bar covers the bottom of the view */
-.metronome-view--run {
-  padding-bottom: 68px;
-}
-
-@media (max-width: 540px) {
-  .metronome-view > header {
-    padding: 10px 16px;
-  }
-
-  .metronome-view--run > header {
-    display: none;
-  }
-}
-
-/* Low screens, such as a phone on its side, have no room for the logo */
-@media (max-height: 600px) {
-  .metronome-view > header {
-    display: none;
-  }
+.metronome-view.metronome-view--run {
+  padding-bottom: 64px;
 }
 
 @supports not (height: 100dvh) {

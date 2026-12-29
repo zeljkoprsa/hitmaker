@@ -3,7 +3,12 @@ import styled from '@emotion/styled';
 
 // --- Runner bar (running / paused) ---
 
+const slideUp = keyframes`
+  from { transform: translateY(100%); opacity: 0; }
+`;
+
 export const RunnerBar = styled.div`
+  animation: ${slideUp} 260ms var(--transition-timing-settle);
   position: fixed;
   /* Sit above the mobile bottom nav / beside the desktop rail (JAK-50) */
   bottom: var(--app-bottom-nav, 0px);
@@ -162,6 +167,7 @@ export const EndButton = styled.button`
 // --- Pre-session preview overlay ---
 
 export const PreviewOverlay = styled.div`
+  animation: fade-in 200ms ease-out;
   position: fixed;
   inset: 0;
   z-index: ${({ theme }) => theme.zIndices.popover};

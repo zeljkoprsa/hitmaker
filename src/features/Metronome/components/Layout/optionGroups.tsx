@@ -48,6 +48,10 @@ const Tile = styled.button<{ mono?: boolean }>`
   align-items: center;
   justify-content: center;
   -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    transform 140ms ease;
 
   &[aria-pressed='true'] {
     color: ${({ theme }) => theme.colors.metronome.accent};
@@ -88,7 +92,12 @@ const SliderCell = styled.div`
   }
 `;
 
-const RhythmValue = styled.span`
+/* Keyed by its value, so a new value fades in on the button */
+const Value = styled.span`
+  animation: rise-in 220ms var(--transition-timing-settle);
+`;
+
+const RhythmValue = styled(Value)`
   display: flex;
   align-items: center;
   font-family: ${({ theme }) => theme.typography.fontFamily.mono};
@@ -98,7 +107,7 @@ const RhythmSummary: React.FC = () => {
   const { timeSignature, subdivision } = useMetronome();
   const note = subdivisionOptions.find(option => option.value === subdivision);
   return (
-    <RhythmValue>
+    <RhythmValue key={`${timeSignature.beats}/${timeSignature.noteValue} ${subdivision}`}>
       {timeSignature.beats}/{timeSignature.noteValue}
       {note && <img src={note.image} alt={`${note.display} notes`} width="28" height="28" />}
     </RhythmValue>
@@ -169,7 +178,8 @@ const RhythmOptions: React.FC = () => {
 
 const SoundSummary: React.FC = () => {
   const { soundId, muted } = useMetronome();
-  return <>{muted ? 'Muted' : (getSoundById(soundId)?.name ?? 'Sound')}</>;
+  const value = muted ? 'Muted' : (getSoundById(soundId)?.name ?? 'Sound');
+  return <Value key={value}>{value}</Value>;
 };
 
 const SoundOptions: React.FC = () => {

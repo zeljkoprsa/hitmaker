@@ -42,7 +42,6 @@
   --radius-lg: 8px;
   --radius-xl: 12px;
   --radius-full: 100px;
-  --radius-curved: 55px; /* Special curved radius for metronome UI elements */
 
   /* Typography - Font Families */
   --font-family-base:
@@ -76,6 +75,8 @@
   --transition-duration-normal: 300ms;
   --transition-duration-slow: 500ms;
   --transition-timing-ease: ease;
+  /* Quick to start, soft to land: for things that move or appear */
+  --transition-timing-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --transition-timing-linear: linear;
   --transition-timing-ease-in: ease-in;
   --transition-timing-ease-out: ease-out;
