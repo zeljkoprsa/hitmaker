@@ -16,6 +16,7 @@ import {
   WARM_UP_NAME,
 } from '../../features/Sessions/tempoTrainer';
 import { usePersistentState } from '../../hooks/usePersistentState';
+import { rampProperties, track } from '../../utils/analytics';
 import { Card, cell, List, Meta, Name, NewButton, SideCell, View } from '../libraryStyles';
 import { PlayIcon, PlusIcon } from '../Sidebar/icons';
 
@@ -134,6 +135,7 @@ export const RampLibrary: React.FC<{ onStart: () => void }> = ({ onStart }) => {
           }
           onStart={name => run(generateTrainerSession(name, ramp))}
           onSave={name => {
+            track('saved ramp', rampProperties(ramp));
             createSession(toSaved(name, ramp));
             showList();
           }}

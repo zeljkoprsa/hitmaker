@@ -8,11 +8,18 @@ import React, {
   useState,
 } from 'react';
 
-import { MetronomeSetup, PracticeSession, SessionBlock } from '../core/types/SessionTypes';
+import {
+  MetronomeSetup,
+  PracticeSession,
+  SessionBlock,
+  TempoRamp,
+} from '../core/types/SessionTypes';
 import { buildJournalEntry } from '../core/utils/journalEntry';
 import { blockAutoAdvances, blockDrivesMetronome } from '../core/utils/sessionBlocks';
 import { useMetronome } from '../features/Metronome/context/MetronomeProvider';
+import { WARM_UP_ID } from '../features/Sessions/tempoTrainer';
 import { useSyncedDoc } from '../hooks/useSyncedDoc';
+import { rampProperties, track } from '../utils/analytics';
 import { mergeSessionSets } from '../utils/sessionMerge';
 
 import { useJournal } from './JournalContext';
@@ -48,6 +55,11 @@ interface SessionContextType {
   advanceBlock: () => void;
   endSession: () => void;
 }
+
+const rampRunProperties = (id: string, ramp: TempoRamp) => ({
+  ...rampProperties(ramp),
+  is_warm_up: id === WARM_UP_ID,
+});
 
 const SessionContext = createContext<SessionContextType | undefined>(undefined);
 
@@ -190,6 +202,9 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const beginSession = useCallback(() => {
     runStartedAtRef.current = new Date(); // journal duration clock (spec #6)
+    if (activeSession?.ramp) {
+      track('started ramp', rampRunProperties(activeSession.id, activeSession.ramp));
+    }
     // A count-off before a silent block (stretching, rest) would be noise —
     // only count in when the first block actually runs the click
     const first = activeSession?.blocks[0];
@@ -239,6 +254,9 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const nextIndex = currentBlockIndex + 1;
     if (nextIndex >= activeSession.blocks.length) {
       if (isPlaying) togglePlay().catch(() => {});
+      if (activeSession.ramp) {
+        track('finished ramp', rampRunProperties(activeSession.id, activeSession.ramp));
+      }
       // Log the completed run to the practice journal (spec #6)
       addEntry(
         buildJournalEntry({
@@ -296,6 +314,12 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     // underway (not a Cancel from the preview/countdown before it started).
     // Knowing what you abandon is itself reflection data (spec #6).
     if (activeSession && (sessionPhase === 'running' || sessionPhase === 'paused')) {
+      if (activeSession.ramp) {
+        track('stopped ramp early', {
+          ...rampRunProperties(activeSession.id, activeSession.ramp),
+          reached_bpm: activeSession.blocks[currentBlockIndex].tempo,
+        });
+      }
       addEntry(
         buildJournalEntry({
           session: activeSession,

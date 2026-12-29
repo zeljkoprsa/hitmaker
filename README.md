@@ -45,7 +45,7 @@ A modern, minimal metronome built to help musicians practice with precision timi
    - Custom fonts for consistent typography
 
 8. **Analytics**
-   - PostHog integration for anonymous usage analytics
+   - Anonymous usage events in PostHog, only from the live address. `src/utils/analytics.ts` lists them all; never send names or notes that people typed
 
 ## Getting Started
 
