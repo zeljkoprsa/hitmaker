@@ -29,7 +29,7 @@ export default defineConfig({
       injectRegister: false,
       manifest: false,
       injectManifest: {
-        globPatterns: ['index.html', 'static/**/*.{js,css,woff2}'],
+        globPatterns: ['index.html', 'guide.html', 'static/**/*.{js,css,woff2}'],
       },
     }),
   ],
@@ -47,6 +47,7 @@ export default defineConfig({
     assetsDir: 'static',
     target: ['es2020', 'safari14'],
     rolldownOptions: {
+      input: ['index.html', 'guide.html'],
       output: {
         minify: { compress: { dropConsole: true }, mangle: true, codegen: true },
         // Libraries change rarely, so an app update doesn't download them again
