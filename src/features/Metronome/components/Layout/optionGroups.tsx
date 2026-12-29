@@ -6,6 +6,7 @@ import { RampLibrary } from '../../../../components/TempoTrainer/RampLibrary';
 import { getSoundById, SOUNDS } from '../../../../core/types/SoundTypes';
 import { getPresetsForTimeSignature } from '../../../../core/utils/timeSignatureUtils';
 import { useMetronome } from '../../context/MetronomeProvider';
+import { MeterStepper } from '../Controls/MeterStepper';
 import { NoteGlyph } from '../Controls/NoteGlyph';
 import { NotePicker } from '../Controls/NotePicker';
 import { Tile, Tiles } from '../Controls/tiles';
@@ -100,6 +101,7 @@ const RhythmOptions: React.FC = () => {
             </Tile>
           ))}
         </Tiles>
+        <MeterStepper value={timeSignature} onChange={setTimeSignature} />
       </Section>
       <Section>
         <SectionLabel>Notes</SectionLabel>

@@ -241,6 +241,17 @@ describe('timing', () => {
     expect(worstError(0.5)).toBeLessThan(0.000001);
   });
 
+  it('keeps the grid and counts whole bars in a long odd meter', async () => {
+    const beats: number[] = [];
+    await start(137, 'triplet:101');
+    metronome.setTimeSignature({ beats: 23, noteValue: 16 });
+    metronome.onBeatHeard(event => beats.push(event.beatNumber));
+    await play(600);
+    expect(worstError(60 / 137 / 3)).toBeLessThan(0.000001);
+    expect(Math.max(...beats)).toBe(23);
+    beats.slice(1).forEach((beat, i) => expect(beat).toBe(beats[i] === 23 ? 1 : beats[i] + 1));
+  });
+
   it.each([0, -0.4, -0.2, 0.2])(
     'shows each beat as it is heard when the hardware clock is %s seconds off',
     async offset => {
