@@ -14,6 +14,9 @@ export const timeSignatureOptions: { beats: number; noteValue: number; display: 
   { beats: 7, noteValue: 8, display: '7/8' },
 ];
 
+export const MAX_BEATS = 24;
+export const NOTE_VALUES = [2, 4, 8, 16];
+
 /** Name of the preset the current accents match, or 'Custom'. */
 export const findActivePreset = (
   presets: ReturnType<typeof getPresetsForTimeSignature>,

@@ -487,17 +487,17 @@ export function getPresetsForTimeSignature(beats: number, noteValue: number): Pr
     ],
   };
 
-  // Return presets for this time signature, or fallback to basic presets
   return (
-    presetMap[key] || [
+    presetMap[key] ?? [
+      ...groupings(beats).map(groups => ({
+        name: groups.join('+'),
+        description: 'Accents the start of each group',
+        pattern: accentGroups(groups),
+      })),
       {
         name: 'Downbeat',
         description: 'Accent on beat 1 only',
-        pattern: (() => {
-          const p = new Array(beats).fill(AccentLevel.Normal);
-          p[0] = AccentLevel.Accent;
-          return p;
-        })(),
+        pattern: accentGroups([beats]),
       },
       {
         name: 'All Beats',
@@ -507,3 +507,25 @@ export function getPresetsForTimeSignature(beats: number, noteValue: number): Pr
     ]
   );
 }
+
+const accentGroups = (groups: number[]): AccentLevel[] =>
+  groups.flatMap(size =>
+    Array.from({ length: size }, (_, i) => (i === 0 ? AccentLevel.Accent : AccentLevel.Normal))
+  );
+
+/** The usual ways to count a longer bar: in threes, and in twos or fours. */
+const groupings = (beats: number): number[][] => {
+  if (beats < 5) return [];
+  const threes = new Array(Math.floor(beats / 3)).fill(3);
+  if (beats % 3 === 2) threes.push(2);
+  if (beats % 3 === 1) threes.splice(-1, 1, 2, 2); // 3+3+1 is counted 3+2+2
+
+  // Fours keep a long bar readable
+  const size = beats > 11 ? 4 : 2;
+  const evens = new Array(Math.floor(beats / size)).fill(size);
+  const rest = beats % size;
+  if (rest === 1) evens.splice(-1, 1, ...(size === 2 ? [3] : [3, 2]));
+  else if (rest > 0) evens.push(rest);
+
+  return [threes, evens];
+};
