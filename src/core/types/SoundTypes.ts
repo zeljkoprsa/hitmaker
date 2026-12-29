@@ -128,15 +128,6 @@ export const SOUNDS: Sound[] = [
   },
 ];
 
-const LOW_PITCHED = ['perc-woodblock', 'perc-cowbell', 'digital-bell', 'synth-blip'];
-
-/** The click for the second pulse of a polyrhythm: one that stands apart from
- *  both clicks of the chosen sound. */
-export const getSecondPulseSample = (soundId: string): string =>
-  LOW_PITCHED.includes(soundId)
-    ? '/assets/sounds/Perc_Stick_hi.wav'
-    : '/assets/sounds/Synth_Block_A_lo.wav';
-
 /**
  * Get a sound by its ID
  * @param id The ID of the sound to retrieve

@@ -34,14 +34,18 @@ class MockAudioContext {
       stop: vi.fn(),
       buffer: null,
       onended: null,
+      playbackRate: { value: 1 },
     };
   }
 
   decodeAudioData() {
     return Promise.resolve({
       duration: 0.2,
+      length: 4,
       numberOfChannels: 2,
-      sampleRate: 44100,
+      sampleRate: 1000,
+      // Two channels of a sample that reaches half its peak after 2 ms
+      getChannelData: () => new Float32Array([0, 0.1, -0.3, 0.5]),
     });
   }
 
@@ -338,6 +342,20 @@ describe('SampleAudioSource', () => {
       expect(sounding.disconnect).not.toHaveBeenCalled();
       expect(next.disconnect).toHaveBeenCalledTimes(1);
       expect(last.disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('lands the attack on the beat, for the second pulse an octave lower too', async () => {
+      await sampleSource.initialize({ id: 'sample', type: 'sample', enabled: true });
+      const createSpy = vi.spyOn(mockAudioContext, 'createBufferSource');
+
+      await sampleSource.processTick(tickAt(1));
+      await sampleSource.processTick({ ...tickAt(1), polyrhythmBeat: 1 });
+
+      const [main, second] = createSpy.mock.results.map(result => result.value);
+      expect(main.start.mock.calls[0][0]).toBeCloseTo(0.998, 6);
+      expect(second.playbackRate.value).toBe(0.5);
+      expect(second.start.mock.calls[0][0]).toBeCloseTo(0.996, 6);
+      expect(main.stop).not.toHaveBeenCalled();
     });
 
     it('plays on the shared clock and leaves it open when disposed', async () => {
