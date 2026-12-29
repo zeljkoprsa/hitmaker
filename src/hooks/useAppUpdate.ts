@@ -3,6 +3,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 const PULL_THRESHOLD = 80; // px to trigger reload
 const isTouchDevice = () => 'ontouchstart' in window;
 
+/** Whether a touch may become a pull-to-refresh. Not when it starts on a control
+ *  that is dragged, in a sheet, or in a list that is itself scrolled down. */
+export const canStartPull = (event: TouchEvent): boolean => {
+  if (event.defaultPrevented || event.touches.length !== 1) return false;
+  if ((document.scrollingElement?.scrollTop ?? 0) > 0) return false;
+  let element = event.target instanceof Element ? event.target : null;
+  if (element?.closest('[role="slider"], [role="dialog"], input, textarea, select')) return false;
+  for (; element; element = element.parentElement) {
+    if (element.scrollTop > 0) return false;
+  }
+  return true;
+};
+
 export function useAppUpdate() {
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [pullProgress, setPullProgress] = useState(0); // 0–1
@@ -59,18 +72,17 @@ export function useAppUpdate() {
     if (!isTouchDevice()) return;
 
     const onTouchStart = (e: TouchEvent) => {
-      const scrollTop = document.scrollingElement?.scrollTop ?? 0;
-      touchStartYRef.current = scrollTop === 0 ? e.touches[0].clientY : null;
+      touchStartYRef.current = canStartPull(e) ? e.touches[0].clientY : null;
     };
 
     const onTouchMove = (e: TouchEvent) => {
       if (touchStartYRef.current === null) return;
       const delta = e.touches[0].clientY - touchStartYRef.current;
-      if (delta > 0) {
-        const next = Math.min(delta / PULL_THRESHOLD, 1);
-        pullProgressRef.current = next;
-        setPullProgress(next);
-      }
+      // Moving back up cancels the pull
+      const next = Math.min(Math.max(delta / PULL_THRESHOLD, 0), 1);
+      if (next === pullProgressRef.current) return;
+      pullProgressRef.current = next;
+      setPullProgress(next);
     };
 
     const onTouchEnd = () => {

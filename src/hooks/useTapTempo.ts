@@ -1,13 +1,12 @@
-import React, { useCallback, useState, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
-import { useMetronome } from '../../context/MetronomeProvider';
-
-import { TapTempoButton } from './styles';
+import { useMetronome } from '../features/Metronome/context/MetronomeProvider';
 
 const TAP_TIMEOUT = 2000; // Clear taps after 2 seconds of inactivity
 const MIN_TAPS = 3; // Minimum number of taps before calculating tempo
 
-export const TapTempoControl: React.FC = () => {
+/** Tap tempo: `onTap` records a tap, `isActive` lights up briefly after it. */
+export const useTapTempo = (): { onTap: () => void; isActive: boolean } => {
   const { setTempo } = useMetronome();
   const [isActive, setIsActive] = useState(false);
   const tapsRef = useRef<number[]>([]);
@@ -27,7 +26,7 @@ export const TapTempoControl: React.FC = () => {
     return Math.round(60000 / averageInterval);
   };
 
-  const handleTapTempo = useCallback(() => {
+  const onTap = useCallback(() => {
     setIsActive(true);
     setTimeout(() => setIsActive(false), 150);
 
@@ -61,15 +60,5 @@ export const TapTempoControl: React.FC = () => {
     }
   }, [setTempo]);
 
-  return (
-    <TapTempoButton onClick={handleTapTempo} isActive={isActive} aria-label="Tap tempo to set beat">
-      {'TAP'.split('').map((char, index, array) => (
-        <span key={index} style={{ marginRight: index === array.length - 1 ? 0 : '0.2em' }}>
-          {char}
-        </span>
-      ))}
-    </TapTempoButton>
-  );
+  return { onTap, isActive };
 };
-
-export default TapTempoControl;

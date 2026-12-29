@@ -81,7 +81,6 @@ textarea {
 
 /* Metronome view: slim brand header on top, metronome centered below */
 .metronome-view {
-  height: 100%;
   display: flex;
   flex-direction: column;
 }
@@ -90,10 +89,47 @@ textarea {
   flex: 1;
   min-height: 0;
   display: flex;
-  align-items: center;
+  align-items: safe center;
   justify-content: center;
   overflow-y: auto;
   width: 100%;
+}
+
+/* The metronome fits the space above the tab bar exactly, so nothing needs
+   scrolling. Below its smallest size the slot scrolls instead. */
+.metronome-view {
+  --view-height: calc(var(--vh, 1vh) * 100);
+  height: calc(var(--view-height) - var(--app-bottom-nav) - env(safe-area-inset-top, 0px));
+  box-sizing: border-box;
+  padding-bottom: 8px;
+}
+
+@supports (height: 100dvh) {
+  .metronome-view {
+    --view-height: 100dvh;
+  }
+}
+
+/* The run bar covers the bottom of the view */
+.metronome-view--run {
+  padding-bottom: 68px;
+}
+
+@media (max-width: 540px) {
+  .metronome-view > header {
+    padding: 10px 16px;
+  }
+
+  .metronome-view--run > header {
+    display: none;
+  }
+}
+
+/* Low screens, such as a phone on its side, have no room for the logo */
+@media (max-height: 600px) {
+  .metronome-view > header {
+    display: none;
+  }
 }
 
 @supports not (height: 100dvh) {

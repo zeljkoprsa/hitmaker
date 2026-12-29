@@ -38,6 +38,16 @@ export interface SessionBlock {
   componentLabel?: string;
 }
 
+/** One guided Tempo Trainer ramp: start here, go up by this much each step,
+ *  end there. */
+export interface TempoRamp {
+  startBpm: number;
+  endBpm: number;
+  increment: number;
+  minutesPerStep: number;
+  subdivision: SubdivisionType;
+}
+
 /** A named, coherent group of blocks within a lesson — the unit a human
  *  thinks in, and the pickable unit for the Session composer. Structural
  *  blocks (rests between sections, the closing Mission) belong to no
@@ -64,6 +74,12 @@ export interface PracticeSession {
   /** Tempo Trainer runs only: the ramp in one line. The runner then shows a
    *  single guided ramp instead of a list of blocks. */
   rampSummary?: string;
+  /** Tempo Trainer only: the settings the blocks were made from. A saved
+   *  session with a ramp is one of the user's saved ramps. */
+  ramp?: TempoRamp;
+  /** Set when the user deletes the session. The record stays, without blocks,
+   *  so another device that still holds the session can't bring it back. */
+  deletedAt?: string;
   /** Lessons only: named pickable groupings over blocks (see SessionSection).
    *  Ignored by the runner and Coach Mode; read by the Session composer. */
   sections?: SessionSection[];
