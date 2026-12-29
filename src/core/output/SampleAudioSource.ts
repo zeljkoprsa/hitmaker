@@ -2,7 +2,7 @@ import { logger } from '../../utils/logger';
 import { OutputSourceConfig } from '../interfaces/IOutputSource';
 import { ITickEvent } from '../interfaces/ITickEvent';
 import { MetronomeConfig, AccentLevel } from '../types/MetronomeTypes';
-import { getSecondPulseSample, getSoundById } from '../types/SoundTypes';
+import { getSoundById } from '../types/SoundTypes';
 
 import { BaseOutputSource } from './BaseOutputSource';
 import { ScheduledVoices } from './ScheduledVoices';
@@ -17,8 +17,23 @@ interface SampleAudioConfig {
   soundId?: string;
 }
 
-/** Brings the second pulse level with the main click */
-const SECOND_PULSE_GAIN = 0.6;
+/** The second pulse of a polyrhythm is the main click an octave lower. The same
+ *  sound lets the ear join both pulses into one rhythm. */
+const SECOND_PULSE_RATE = 0.5;
+
+/** Seconds from the start of a sample to its attack, where it reaches half its
+ *  peak. This is what is heard as the click, and it differs between samples. */
+const findAttack = (buffer: AudioBuffer): number => {
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) =>
+    buffer.getChannelData(i)
+  );
+  const levelAt = (i: number) => Math.max(...channels.map(data => Math.abs(data[i])));
+  let peak = 0;
+  for (let i = 0; i < buffer.length; i++) peak = Math.max(peak, levelAt(i));
+  let attack = 0;
+  while (levelAt(attack) < peak / 2) attack++;
+  return attack / buffer.sampleRate;
+};
 
 /**
  * Audio output source implementation for playing pre-recorded samples.
@@ -31,17 +46,12 @@ export class SampleAudioSource extends BaseOutputSource {
   /** The second pulse of a polyrhythm. Kept apart, as each new click cuts off
    *  the one before it in the same voice, and both pulses start on beat 1. */
   private secondVoices = new ScheduledVoices();
-  private secondGain: GainNode | null = null;
   private sampleBuffers: Map<string, AudioBuffer> = new Map();
+  private attacks: WeakMap<AudioBuffer, number> = new WeakMap();
   private currentSoundId: string = 'metronome-quartz';
   private isLoading: boolean = false;
   private audioConfig: SampleAudioConfig;
   private isMobile: boolean = false;
-  /** The most recently scheduled click voice. A metronome is monophonic, so
-   *  the previous click is cut at the next one's onset — overlapping sample
-   *  tails can't sum through the shared gain node into a louder transient
-   *  (JAK-58). Cleared when a voice ends naturally. */
-  private lastSource: AudioBufferSourceNode | null = null;
 
   constructor(config: OutputSourceConfig) {
     super({ ...config, type: 'sample' });
@@ -116,9 +126,6 @@ export class SampleAudioSource extends BaseOutputSource {
 
       this.currentSoundId = soundId;
       this.audioConfig.soundId = soundId;
-      this.loadSecondPulse(soundId).catch(error =>
-        logger.warn('Could not load the second pulse:', error)
-      );
       logger.info(`Successfully set sound to ${soundId}`);
     } catch (error) {
       logger.error('Error setting sound:', error);
@@ -126,12 +133,6 @@ export class SampleAudioSource extends BaseOutputSource {
     } finally {
       this.isLoading = false;
     }
-  }
-
-  /** Not waited for, so it can never hold up or break the main click. */
-  private async loadSecondPulse(soundId: string): Promise<void> {
-    const url = getSecondPulseSample(soundId);
-    if (!this.sampleBuffers.has(url)) this.sampleBuffers.set(url, await this.loadSample(url));
   }
 
   /**
@@ -162,6 +163,7 @@ export class SampleAudioSource extends BaseOutputSource {
     }
 
     const audioBuffer = await this.audioContext.decodeAudioData(await response.arrayBuffer());
+    this.attacks.set(audioBuffer, findAttack(audioBuffer));
     // Apply mobile optimization if needed
     return this.isMobile ? this.optimizeBufferForMobile(audioBuffer) : audioBuffer;
   }
@@ -223,7 +225,6 @@ export class SampleAudioSource extends BaseOutputSource {
     this.gainNode?.disconnect?.();
     this.audioContext = null;
     this.gainNode = null;
-    this.secondGain = null;
     this.sampleBuffers.clear();
   }
 
@@ -235,12 +236,8 @@ export class SampleAudioSource extends BaseOutputSource {
     this.audioContext = context;
     this.gainNode = context.createGain();
     this.gainNode.connect(context.destination);
-    this.secondGain = context.createGain();
-    this.secondGain.gain.value = SECOND_PULSE_GAIN;
-    this.secondGain.connect(this.gainNode);
     this.voices.clear();
     this.secondVoices.clear();
-    this.lastSource = null;
     this.setVolume(this.audioConfig.volume ?? 1.0);
     this.setMuted(this.audioConfig.muted || false);
   }
@@ -251,7 +248,6 @@ export class SampleAudioSource extends BaseOutputSource {
       this.voices.cancelAfter(time);
       this.secondVoices.cancelAfter(time);
     }
-    this.lastSource = this.voices.latest();
   }
 
   protected async processTickImpl(event: ITickEvent): Promise<void> {
@@ -290,19 +286,30 @@ export class SampleAudioSource extends BaseOutputSource {
   }
 
   private playSecondPulse(time: number): void {
-    const highSample = getSoundById(this.currentSoundId)?.highSample ?? '';
-    const buffer =
-      this.sampleBuffers.get(getSecondPulseSample(this.currentSoundId)) ??
-      this.sampleBuffers.get(highSample);
-    if (!this.audioContext || !this.secondGain || !buffer) return;
+    const buffer = this.sampleBuffers.get(getSoundById(this.currentSoundId)?.lowSample ?? '');
+    if (buffer) this.playBuffer(buffer, time, this.secondVoices, SECOND_PULSE_RATE);
+  }
+
+  /**
+   * Starts a sample so that its attack lands on `time`. Each click cuts off the
+   * one before it in the same voice, so overlapping tails can't add up to a
+   * louder click (JAK-58).
+   */
+  private playBuffer(buffer: AudioBuffer, time: number, voices: ScheduledVoices, rate = 1): void {
+    if (!this.audioContext || !this.gainNode) return;
 
     const source = this.audioContext.createBufferSource();
     source.buffer = buffer;
-    source.connect(this.secondGain);
-    const startTime = Math.max(this.audioContext.currentTime, time);
+    source.playbackRate.value = rate;
+    source.connect(this.gainNode);
+
+    const attack = (this.attacks.get(buffer) ?? 0) / rate;
+    const startTime = Math.max(this.audioContext.currentTime, time - attack);
+    voices.latest()?.stop(startTime);
     source.start(startTime);
-    this.secondVoices.add(source, startTime);
-    source.onended = () => this.secondVoices.remove(source);
+    // Kept by beat time, as that is what a change of plan cancels from
+    voices.add(source, time);
+    source.onended = () => voices.remove(source);
   }
 
   /**
@@ -351,40 +358,7 @@ export class SampleAudioSource extends BaseOutputSource {
     );
 
     try {
-      // Create buffer source
-      const source = this.audioContext.createBufferSource();
-      source.buffer = buffer;
-      source.connect(this.gainNode);
-
-      // Schedule the click
-      const currentTime = this.audioContext.currentTime;
-      const scheduledTime = Math.max(currentTime, time);
-
-      logger.debug(
-        `Scheduling click at time=${scheduledTime} (current=${currentTime}, requested=${time})`
-      );
-
-      // Monophonic click (JAK-58): cut the previous voice exactly at this
-      // one's onset. This truncates only when the previous click is still
-      // ringing at the new onset (e.g. the crowded beats at a tempo-change
-      // boundary); at normal spacing the previous voice has already ended
-      // and its natural decay is untouched.
-      if (this.lastSource) {
-        try {
-          this.lastSource.stop(scheduledTime);
-        } catch {
-          // Already stopped/ended — nothing to cut
-        }
-      }
-
-      source.start(scheduledTime);
-      this.lastSource = source;
-      this.voices.add(source, scheduledTime);
-
-      source.onended = () => {
-        this.voices.remove(source);
-        if (this.lastSource === source) this.lastSource = null;
-      };
+      this.playBuffer(buffer, time, this.voices);
     } catch (error) {
       logger.error('Error playing click:', error);
     }

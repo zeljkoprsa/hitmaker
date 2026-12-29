@@ -9,7 +9,11 @@ import { SampleAudioSource } from '../../output/SampleAudioSource';
 import { AccentLevel, SubdivisionType } from '../../types/MetronomeTypes';
 import { Metronome } from '../Metronome';
 
+/** The test sample is silent up to here, as real ones can be slow to start */
+const ATTACK = 0.005;
+
 interface Click {
+  /** When its attack is heard, not when the sample starts */
   time: number;
   cancelled: boolean;
   /** Belongs to the second pulse of a polyrhythm */
@@ -31,7 +35,7 @@ class FakeAudioContext {
   timestampOffset = 0;
   destination = {};
   state = 'running';
-  sampleRate = 44100;
+  sampleRate = 48000;
   onstatechange: (() => void) | null = null;
 
   constructor() {
@@ -62,21 +66,29 @@ class FakeAudioContext {
     return { duration: 0.1, getChannelData: () => new Float32Array(length) };
   }
   decodeAudioData() {
-    return Promise.resolve({ duration: 0.17 });
+    const data = new Float32Array(this.sampleRate * 0.17).fill(0.2, this.sampleRate * ATTACK);
+    return Promise.resolve({
+      duration: 0.17,
+      length: data.length,
+      numberOfChannels: 1,
+      sampleRate: this.sampleRate,
+      getChannelData: () => data,
+    });
   }
   createBufferSource() {
     const click: Click = { time: -1, cancelled: false, second: false, cutAt: Infinity };
+    const playbackRate = { value: 1 };
     return {
       buffer: null,
       onended: null,
-      connect: (node: { gain: { value: number } }) => {
-        click.second = node.gain.value === 0.6;
-      },
+      playbackRate,
+      connect: vi.fn(),
       stop: (time = 0) => {
         click.cutAt = time;
       },
       start: (time: number) => {
-        click.time = time;
+        click.time = time + ATTACK / playbackRate.value;
+        click.second = playbackRate.value === 0.5;
         clicks.push(click);
       },
       disconnect: () => {

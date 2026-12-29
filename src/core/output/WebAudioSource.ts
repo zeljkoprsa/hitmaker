@@ -196,9 +196,9 @@ export class WebAudioSource extends BaseOutputSource {
       this.audioContext.resume().catch(e => logger.warn('Could not resume audio context:', e));
     }
 
-    // No second sound here, so the accented click marks a second pulse
+    // The second pulse is the same click an octave lower
     if (event.polyrhythmBeat) {
-      this.playClick(event.timestamp, true);
+      this.playClick(event.timestamp, false, 0.5);
       return;
     }
 
@@ -216,7 +216,7 @@ export class WebAudioSource extends BaseOutputSource {
   /**
    * Plays a click sound at the specified time
    */
-  private playClick(time: number, isAccented: boolean): void {
+  private playClick(time: number, isAccented: boolean, rate = 1): void {
     // Muting is left to the gain node, so unmuting is heard at once
     if (!this.audioContext || !this.gainNode) return;
 
@@ -227,6 +227,7 @@ export class WebAudioSource extends BaseOutputSource {
     // Create buffer source
     const source = this.audioContext.createBufferSource();
     source.buffer = buffer;
+    source.playbackRate.value = rate;
     source.connect(this.gainNode);
 
     // Schedule the click
