@@ -5,6 +5,17 @@ import { getPresetsForTimeSignature } from '../../../../core/utils/timeSignature
 
 import { AccentControlContainer, PresetButtonList, PresetButton } from './styles';
 
+/** Name of the preset the current accents match, or 'Custom'. */
+export const findActivePreset = (
+  presets: ReturnType<typeof getPresetsForTimeSignature>,
+  accents: AccentLevel[]
+): string =>
+  presets.find(
+    preset =>
+      preset.pattern.length === accents.length &&
+      preset.pattern.every((level, index) => level === accents[index])
+  )?.name ?? 'Custom';
+
 interface AccentControlProps {
   accents: AccentLevel[];
   timeSignature: { beats: number; noteValue: number };
@@ -22,17 +33,10 @@ export const AccentControl: React.FC<AccentControlProps> = ({
   }, [timeSignature.beats, timeSignature.noteValue]);
 
   // Detect if current pattern matches any preset
-  const activePreset = useMemo(() => {
-    for (const preset of availablePresets) {
-      if (
-        preset.pattern.length === accents.length &&
-        preset.pattern.every((level, index) => level === accents[index])
-      ) {
-        return preset.name;
-      }
-    }
-    return 'Custom';
-  }, [accents, availablePresets]);
+  const activePreset = useMemo(
+    () => findActivePreset(availablePresets, accents),
+    [accents, availablePresets]
+  );
 
   return (
     <AccentControlContainer>

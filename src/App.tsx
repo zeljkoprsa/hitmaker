@@ -44,6 +44,7 @@ const AppInner: React.FC = () => {
   // the selected view — the immersive case of the same swap pattern. Ordinary
   // metronome/session runs keep the RunnerBar pinned across every view.
   const isGuidedRun = Boolean(activeSession?.guided) && sessionPhase !== 'idle';
+  const isRunBarShown = sessionPhase === 'running' || sessionPhase === 'paused';
   const { updateAvailable, applyUpdate, pullProgress } = useAppUpdate();
 
   useEffect(() => {
@@ -73,7 +74,7 @@ const AppInner: React.FC = () => {
       case 'metronome':
       default:
         return (
-          <div className="metronome-view">
+          <div className={`metronome-view${isRunBarShown ? ' metronome-view--run' : ''}`}>
             <Header />
             <div className="metronome-slot">
               <Metronome />

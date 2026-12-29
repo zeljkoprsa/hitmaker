@@ -13,7 +13,7 @@ interface TimeSignatureOptionDef {
   display: string;
 }
 
-const timeSignatureOptions: TimeSignatureOptionDef[] = [
+export const timeSignatureOptions: TimeSignatureOptionDef[] = [
   { beats: 4, noteValue: 4, display: '4/4' },
   { beats: 3, noteValue: 4, display: '3/4' },
   { beats: 2, noteValue: 4, display: '2/4' },

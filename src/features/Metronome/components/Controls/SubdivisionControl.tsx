@@ -13,7 +13,7 @@ interface SubdivisionOptionDef {
   image: string;
 }
 
-const subdivisionOptions: SubdivisionOptionDef[] = [
+export const subdivisionOptions: SubdivisionOptionDef[] = [
   { value: 'quarter', display: 'Quarter', image: '/assets/images/quarter-note-subdivision.svg' },
   { value: 'eighth', display: 'Eighth', image: '/assets/images/eighth-note-subdivision.svg' },
   { value: 'sixteenth', display: '16th', image: '/assets/images/sixteenth-note-subdivision.svg' },

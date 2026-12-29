@@ -4,14 +4,15 @@ import { useEffect, useState } from 'react';
 
 import { TempoTrainerMode } from '../../components/TempoTrainer';
 import { ITickEvent } from '../../core/interfaces/ITickEvent';
-import { useResponsive } from '../../hooks/useResponsive';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 
 import { Controls, Displays } from './components';
+import { PHONE_LAYOUT_QUERY, PhoneLayout } from './components/Phone/PhoneLayout';
 import { useMetronome } from './context/MetronomeProvider';
 import styles from './styles.module.css';
 
 const Metronome: React.FC = () => {
-  const { isMobile: _isMobile } = useResponsive();
+  const isPhone = useMediaQuery(PHONE_LAYOUT_QUERY);
   const [currentBeat, setCurrentBeat] = useState(0);
 
   // Destructure state and functions from the metronome context
@@ -48,6 +49,8 @@ const Metronome: React.FC = () => {
       unsubscribe();
     };
   }, [onTick]);
+
+  if (isPhone) return <PhoneLayout currentBeat={currentBeat} />;
 
   return (
     <div className={styles.layout}>

@@ -2,7 +2,6 @@ import styled from '@emotion/styled';
 import { motion } from 'framer-motion';
 import React, { useRef, useState } from 'react';
 
-import { useResponsive } from '../../../../hooks/useResponsive';
 import { useMetronome } from '../../context/MetronomeProvider';
 
 const TempoContainer = styled.div`
@@ -52,7 +51,7 @@ const TempoButton = styled(motion.button)`
 /** The value doubles as a direct-entry field (JAK-49): tap/click to type an
  *  exact BPM, commit on blur/Enter, Escape reverts. Styled as the display it
  *  replaces — no chrome until focused. */
-const TempoInput = styled.input`
+export const TempoInput = styled.input`
   font-family: ${props => props.theme.typography.fontFamily.base};
   font-size: ${props => props.theme.typography.fontSizes.xxxl};
   font-weight: ${props => props.theme.typography.fontWeights.bold};
@@ -82,14 +81,14 @@ const TempoInput = styled.input`
   }
 `;
 
-const MIN_TEMPO = 30;
-const MAX_TEMPO = 500;
+export const MIN_TEMPO = 30;
+export const MAX_TEMPO = 500;
 
-const clampTempo = (bpm: number): number => Math.min(Math.max(bpm, MIN_TEMPO), MAX_TEMPO);
+export const clampTempo = (bpm: number): number => Math.min(Math.max(bpm, MIN_TEMPO), MAX_TEMPO);
 
-const TempoDisplay: React.FC = () => {
+/** Props for a tempo field: type an exact BPM, commit on blur or Enter. */
+export const useTempoInput = (): React.InputHTMLAttributes<HTMLInputElement> => {
   const { tempo, setTempo } = useMetronome();
-  const { isMobile: _isMobile } = useResponsive();
 
   // Non-null while the user is typing; committed on blur/Enter. Mirrored in
   // a ref so Escape can cancel synchronously before the blur handler runs.
@@ -100,10 +99,6 @@ const TempoDisplay: React.FC = () => {
     setDraftState(value);
   };
 
-  const handleTempoChange = (delta: number) => {
-    setTempo(clampTempo(tempo + delta));
-  };
-
   const commitDraft = () => {
     const pending = draftRef.current;
     setDraft(null);
@@ -112,6 +107,41 @@ const TempoDisplay: React.FC = () => {
       // Empty or non-numeric input reverts to the current tempo
       if (!isNaN(parsed)) setTempo(clampTempo(parsed));
     }
+  };
+
+  return {
+    type: 'number',
+    inputMode: 'numeric',
+    min: MIN_TEMPO,
+    max: MAX_TEMPO,
+    'aria-label': 'Tempo in BPM',
+    value: draft ?? String(tempo),
+    onFocus: e => {
+      setDraft(String(tempo));
+      e.target.select();
+    },
+    onChange: e => setDraft(e.target.value),
+    onBlur: commitDraft,
+    onKeyDown: e => {
+      if (e.key === 'Enter') {
+        e.currentTarget.blur(); // commits via onBlur
+      } else if (e.key === 'Escape') {
+        setDraft(null);
+        e.currentTarget.blur();
+      }
+      // Arrow keys keep native stepping inside the field; the global
+      // tempo shortcuts are guarded by isInputFocused and stay out
+      e.stopPropagation();
+    },
+  };
+};
+
+const TempoDisplay: React.FC = () => {
+  const { tempo, setTempo } = useMetronome();
+  const tempoInput = useTempoInput();
+
+  const handleTempoChange = (delta: number) => {
+    setTempo(clampTempo(tempo + delta));
   };
 
   const buttonVariants = {
@@ -132,31 +162,7 @@ const TempoDisplay: React.FC = () => {
       >
         -
       </TempoButton>
-      <TempoInput
-        type="number"
-        inputMode="numeric"
-        min={MIN_TEMPO}
-        max={MAX_TEMPO}
-        aria-label="Tempo in BPM"
-        value={draft ?? String(tempo)}
-        onFocus={e => {
-          setDraft(String(tempo));
-          e.target.select();
-        }}
-        onChange={e => setDraft(e.target.value)}
-        onBlur={commitDraft}
-        onKeyDown={e => {
-          if (e.key === 'Enter') {
-            e.currentTarget.blur(); // commits via onBlur
-          } else if (e.key === 'Escape') {
-            setDraft(null);
-            e.currentTarget.blur();
-          }
-          // Arrow keys keep native stepping inside the field; the global
-          // tempo shortcuts are guarded by isInputFocused and stay out
-          e.stopPropagation();
-        }}
-      />
+      <TempoInput {...tempoInput} />
       <TempoButton
         onClick={() => handleTempoChange(1)}
         disabled={tempo >= MAX_TEMPO}
