@@ -1,52 +1,7 @@
 import styled from '@emotion/styled';
-import { motion } from 'framer-motion';
 import React, { useRef, useState } from 'react';
 
 import { useMetronome } from '../../context/MetronomeProvider';
-
-const TempoContainer = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  max-width: 166px;
-  margin: 0 auto;
-  padding: 0 6px;
-`;
-
-const TempoButton = styled(motion.button)`
-  background: none;
-  color: ${props => props.theme.colors.metronome.primary};
-  border: none;
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-family: ${props => props.theme.typography.fontFamily.base};
-  font-size: ${props => props.theme.typography.fontSizes.md};
-  font-weight: ${props => props.theme.typography.fontWeights.medium};
-  position: relative;
-  z-index: 2;
-  padding: 10px;
-
-  &:disabled {
-    color: ${props => props.theme.colors.metronome.primary};
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-
-  &:hover:not(:disabled) {
-    color: ${props => props.theme.colors.metronome.accent};
-  }
-
-  &:active:not(:disabled) {
-    color: ${props => props.theme.colors.metronome.accent};
-    opacity: 0.8;
-  }
-`;
 
 /** The value doubles as a direct-entry field (JAK-49): tap/click to type an
  *  exact BPM, commit on blur/Enter, Escape reverts. Styled as the display it
@@ -135,46 +90,3 @@ export const useTempoInput = (): React.InputHTMLAttributes<HTMLInputElement> => 
     },
   };
 };
-
-const TempoDisplay: React.FC = () => {
-  const { tempo, setTempo } = useMetronome();
-  const tempoInput = useTempoInput();
-
-  const handleTempoChange = (delta: number) => {
-    setTempo(clampTempo(tempo + delta));
-  };
-
-  const buttonVariants = {
-    hover: { scale: 1.1 },
-    tap: { scale: 0.95 },
-    disabled: { opacity: 0.5 },
-  };
-
-  return (
-    <TempoContainer>
-      <TempoButton
-        onClick={() => handleTempoChange(-1)}
-        disabled={tempo <= MIN_TEMPO}
-        variants={buttonVariants}
-        whileHover="hover"
-        whileTap="tap"
-        animate={tempo <= MIN_TEMPO ? 'disabled' : ''}
-      >
-        -
-      </TempoButton>
-      <TempoInput {...tempoInput} />
-      <TempoButton
-        onClick={() => handleTempoChange(1)}
-        disabled={tempo >= MAX_TEMPO}
-        variants={buttonVariants}
-        whileHover="hover"
-        whileTap="tap"
-        animate={tempo >= MAX_TEMPO ? 'disabled' : ''}
-      >
-        +
-      </TempoButton>
-    </TempoContainer>
-  );
-};
-
-export default TempoDisplay;

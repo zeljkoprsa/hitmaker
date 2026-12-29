@@ -11,33 +11,48 @@ import {
   MIN_TEMPO,
   TempoInput,
   useTempoInput,
-} from '../Controls/TempoDisplay';
+} from '../Controls/tempoInput';
 import { BeatVisualizer } from '../Displays/BeatVisualizer';
 
-import { BottomSheet } from './BottomSheet';
 import { OPTION_GROUPS } from './optionGroups';
+import { OptionPanel } from './OptionPanel';
 
-/** Upright phones. Width only: an open keyboard changes the height, and that
- *  must not swap the layout while someone types a tempo. App.css uses it too. */
-export const PHONE_LAYOUT_QUERY = '(max-width: 540px)';
+/* Phones on their side, and windows about as low */
+const SIDEWAYS = '@media (min-width: 541px) and (max-height: 500px)';
 
-/* Same silhouette as the wide layout: cells 2px apart, curved outer corners */
+/* One layout for every screen: cells 2px apart inside curved outer corners.
+   It fills the height it is given, up to a comfortable size on big screens. */
 const Layout = styled.div`
   width: 100%;
+  max-width: 800px;
   height: 100%;
+  min-height: 420px;
+  max-height: 880px;
   display: grid;
-  /* The dial's row stays shorter than its cell is wide, so the dial is round */
-  --dial-row: clamp(176px, 34vh, min(64vw, 270px));
+  --dial-row: clamp(176px, 34vh, min(64vw, 290px));
+  grid-template-areas: 'beats' 'tempo' 'groups' 'dial';
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(76px, 1fr) clamp(88px, 28vw, 120px) 64px var(--dial-row);
   gap: var(--spacing-xs);
+  overflow: hidden;
+  border-radius: var(--radius-curved);
   color: ${({ theme }) => theme.colors.metronome.primary};
 
   @supports (height: 100dvh) {
-    --dial-row: clamp(176px, 34dvh, min(64vw, 270px));
+    --dial-row: clamp(176px, 34dvh, min(64vw, 290px));
+  }
+
+  ${SIDEWAYS} {
+    max-width: 1000px;
+    min-height: 180px;
+    grid-template-areas: 'beats groups' 'beats dial' 'tempo dial';
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 56px minmax(0, 1fr) clamp(64px, 24vh, 88px);
   }
 `;
 
-const Row = styled.div<{ columns: string }>`
+const Row = styled.div<{ area: string; columns: string }>`
+  grid-area: ${({ area }) => area};
   display: grid;
   grid-template-columns: ${({ columns }) => columns};
   gap: var(--spacing-xs);
@@ -56,7 +71,7 @@ const Cell = styled.div`
 `;
 
 const BeatCell = styled(Cell)`
-  border-radius: var(--radius-curved) var(--radius-curved) var(--radius-xs) var(--radius-xs);
+  grid-area: beats;
 `;
 
 const CellButton = styled(Cell.withComponent('button'))`
@@ -70,6 +85,12 @@ const CellButton = styled(Cell.withComponent('button'))`
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: ${({ theme }) => theme.colors.metronome.midBackground};
+    }
+  }
 
   &:active {
     background: ${({ theme }) => theme.colors.metronome.midBackground};
@@ -100,6 +121,10 @@ const BigTempoInput = styled(TempoInput)`
   font-size: clamp(64px, 23vw, 104px);
   letter-spacing: -0.04em;
   line-height: 1;
+
+  ${SIDEWAYS} {
+    font-size: 64px;
+  }
 `;
 
 const GroupButton = styled(CellButton)`
@@ -121,7 +146,7 @@ const GroupTitle = styled.span`
 
 const DialCell = styled(Cell)`
   padding: 8px;
-  border-bottom-left-radius: var(--radius-curved);
+  container-type: size;
 `;
 
 const PlayButton = styled(CellButton)`
@@ -133,10 +158,6 @@ const PlayButton = styled(CellButton)`
     width: 100%;
     height: 100%;
   }
-`;
-
-const TapButton = styled(CellButton)`
-  border-bottom-right-radius: var(--radius-curved);
 `;
 
 const TapPill = styled.span<{ isActive: boolean }>`
@@ -154,7 +175,7 @@ const TapPill = styled.span<{ isActive: boolean }>`
   text-indent: 0.2em;
 `;
 
-export const PhoneLayout: React.FC<{ currentBeat: number }> = ({ currentBeat }) => {
+export const MetronomeLayout: React.FC<{ currentBeat: number }> = ({ currentBeat }) => {
   const { tempo, setTempo, isPlaying, togglePlay, timeSignature, accents, toggleAccent } =
     useMetronome();
   const tempoInput = useTempoInput();
@@ -178,7 +199,7 @@ export const PhoneLayout: React.FC<{ currentBeat: number }> = ({ currentBeat }) 
         />
       </BeatCell>
 
-      <Row columns="1fr 2fr 1fr">
+      <Row area="tempo" columns="1fr 2fr 1fr">
         <StepButton {...slower} disabled={tempo <= MIN_TEMPO} aria-label="Slower by 1 BPM">
           −
         </StepButton>
@@ -190,7 +211,7 @@ export const PhoneLayout: React.FC<{ currentBeat: number }> = ({ currentBeat }) 
         </StepButton>
       </Row>
 
-      <Row columns={`repeat(${OPTION_GROUPS.length}, minmax(0, 1fr))`}>
+      <Row area="groups" columns={`repeat(${OPTION_GROUPS.length}, minmax(0, 1fr))`}>
         {OPTION_GROUPS.map(({ id, title, Summary }) => (
           <GroupButton key={id} onClick={() => setOpenGroupId(id)} aria-haspopup="dialog">
             <GroupValue>
@@ -201,7 +222,7 @@ export const PhoneLayout: React.FC<{ currentBeat: number }> = ({ currentBeat }) 
         ))}
       </Row>
 
-      <Row columns="2fr 1fr">
+      <Row area="dial" columns="2fr 1fr">
         <DialCell>
           <TempoDial tempo={tempo} setTempo={setTempo}>
             <PlayButton onClick={togglePlay} aria-label={isPlaying ? 'Stop' : 'Start'}>
@@ -214,19 +235,19 @@ export const PhoneLayout: React.FC<{ currentBeat: number }> = ({ currentBeat }) 
           </TempoDial>
         </DialCell>
         {/* Counts from the moment the finger lands, not when it lifts */}
-        <TapButton
-          onPointerDown={onTap}
+        <CellButton
+          onPointerDown={event => event.button === 0 && onTap()}
           onClick={event => event.detail === 0 && onTap()}
           aria-label="Tap tempo to set beat"
         >
           <TapPill isActive={isActive}>TAP</TapPill>
-        </TapButton>
+        </CellButton>
       </Row>
 
       {openGroup && (
-        <BottomSheet title={openGroup.title} onClose={closeGroup}>
+        <OptionPanel title={openGroup.title} onClose={closeGroup}>
           <openGroup.Options onClose={closeGroup} />
-        </BottomSheet>
+        </OptionPanel>
       )}
     </Layout>
   );

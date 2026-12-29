@@ -81,7 +81,6 @@ textarea {
 
 /* Metronome view: slim brand header on top, metronome centered below */
 .metronome-view {
-  height: 100%;
   display: flex;
   flex-direction: column;
 }
@@ -90,35 +89,35 @@ textarea {
   flex: 1;
   min-height: 0;
   display: flex;
-  align-items: center;
+  align-items: safe center;
   justify-content: center;
   overflow-y: auto;
   width: 100%;
 }
 
-/* Upright phones: the metronome fits the space above the tab bar exactly, so
-   nothing needs scrolling. Keep the width in step with PHONE_LAYOUT_QUERY. */
-@media (max-width: 540px) {
+/* The metronome fits the space above the tab bar exactly, so nothing needs
+   scrolling. Below its smallest size the slot scrolls instead. */
+.metronome-view {
+  --view-height: calc(var(--vh, 1vh) * 100);
+  height: calc(var(--view-height) - var(--app-bottom-nav) - env(safe-area-inset-top, 0px));
+  box-sizing: border-box;
+  padding-bottom: 8px;
+}
+
+@supports (height: 100dvh) {
   .metronome-view {
-    --phone-view-height: calc(var(--vh, 1vh) * 100);
-    height: calc(var(--phone-view-height) - var(--app-bottom-nav) - env(safe-area-inset-top, 0px));
-    box-sizing: border-box;
-    padding-bottom: 8px;
+    --view-height: 100dvh;
   }
+}
 
-  @supports (height: 100dvh) {
-    .metronome-view {
-      --phone-view-height: 100dvh;
-    }
-  }
+/* The run bar covers the bottom of the view */
+.metronome-view--run {
+  padding-bottom: 68px;
+}
 
+@media (max-width: 540px) {
   .metronome-view > header {
     padding: 10px 16px;
-  }
-
-  /* The run bar covers the bottom of the view */
-  .metronome-view--run {
-    padding-bottom: 68px;
   }
 
   .metronome-view--run > header {
@@ -126,7 +125,8 @@ textarea {
   }
 }
 
-@media (max-width: 540px) and (max-height: 600px) {
+/* Low screens, such as a phone on its side, have no room for the logo */
+@media (max-height: 600px) {
   .metronome-view > header {
     display: none;
   }

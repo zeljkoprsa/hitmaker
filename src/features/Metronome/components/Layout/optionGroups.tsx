@@ -6,12 +6,11 @@ import { RampLibrary } from '../../../../components/TempoTrainer/RampLibrary';
 import { getSoundById, SOUNDS } from '../../../../core/types/SoundTypes';
 import { getPresetsForTimeSignature } from '../../../../core/utils/timeSignatureUtils';
 import { useMetronome } from '../../context/MetronomeProvider';
-import { findActivePreset } from '../Controls/AccentControl';
-import { subdivisionOptions } from '../Controls/SubdivisionControl';
-import { timeSignatureOptions } from '../Controls/TimeSignatureControl';
+
+import { findActivePreset, subdivisionOptions, timeSignatureOptions } from './rhythmOptions';
 
 /**
- * The phone layout keeps playing controls on screen and everything else in
+ * The metronome screen keeps playing controls on screen and everything else in
  * these groups. A new option goes in the group it belongs to; the screen itself
  * does not change.
  */
@@ -48,10 +47,17 @@ const Tile = styled.button<{ mono?: boolean }>`
   display: flex;
   align-items: center;
   justify-content: center;
+  -webkit-tap-highlight-color: transparent;
 
   &[aria-pressed='true'] {
     color: ${({ theme }) => theme.colors.metronome.accent};
     background: rgba(246, 65, 5, 0.15);
+  }
+
+  @media (hover: hover) {
+    &:hover:not([aria-pressed='true']) {
+      background: ${({ theme }) => theme.colors.metronome.buttonBackground};
+    }
   }
 
   @media (hover: none) and (pointer: coarse) {

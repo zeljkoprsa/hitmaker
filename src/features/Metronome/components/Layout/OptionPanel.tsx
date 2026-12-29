@@ -16,6 +16,12 @@ const Backdrop = styled.div`
   background: rgba(0, 0, 0, 0.35);
   display: flex;
   align-items: flex-end;
+  justify-content: center;
+
+  /* Centred on the metronome, beside the desktop rail */
+  @media (min-width: 1024px) {
+    padding-left: var(--app-rail-width);
+  }
 `;
 
 const Sheet = styled.div`
@@ -31,6 +37,19 @@ const Sheet = styled.div`
   color: ${({ theme }) => theme.colors.metronome.primary};
   outline: none;
   animation: ${rise} 160ms ease-out;
+
+  /* A sheet on phones, a panel over the lower controls where there is room */
+  @media (min-width: 541px) {
+    width: 560px;
+    margin-bottom: 24px;
+    padding-bottom: 32px;
+    border-radius: var(--radius-curved);
+  }
+
+  @media (min-width: 541px) and (max-height: 500px) {
+    max-height: calc(100% - 16px);
+    margin-bottom: 8px;
+  }
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
@@ -68,13 +87,13 @@ const DoneButton = styled.button`
   cursor: pointer;
 `;
 
-interface BottomSheetProps {
+interface OptionPanelProps {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
 }
 
-export const BottomSheet: React.FC<BottomSheetProps> = ({ title, onClose, children }) => {
+export const OptionPanel: React.FC<OptionPanelProps> = ({ title, onClose, children }) => {
   const sheetRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   useEffect(() => {

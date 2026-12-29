@@ -10,7 +10,7 @@ import {
   TurnSample,
 } from '../../../../utils/dialMath';
 
-import { clampTempo, MAX_TEMPO, MIN_TEMPO } from './TempoDisplay';
+import { clampTempo, MAX_TEMPO, MIN_TEMPO } from './tempoInput';
 
 const STOP_SPEED = 0.02; // deg/ms; slower than this the dial settles on a notch
 const SETTLE_TIME = 90; // ms
@@ -19,6 +19,11 @@ const Dial = styled.div`
   position: relative;
   height: 100%;
   aspect-ratio: 1;
+
+  /* Round in a cell of any shape. The cell is a size container. */
+  @supports (height: 1cqh) {
+    height: min(100cqw, 100cqh);
+  }
 `;
 
 const Ring = styled.div`
