@@ -1,3 +1,6 @@
 # https://www.robotstxt.org/robotstxt.html
+# Search engines and AI assistants are welcome
 User-agent: *
 Disallow:
+
+Sitemap: https://hitmaker.tryuseless.com/sitemap.xml

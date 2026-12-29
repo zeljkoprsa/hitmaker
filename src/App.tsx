@@ -10,6 +10,7 @@ import { AppNav, ViewType } from './components/AppNav';
 import { ResetPasswordDialog } from './components/Auth/ResetPasswordDialog';
 import { CoachStage } from './components/CoachStage';
 import { GlobalPlaybackControls } from './components/GlobalPlaybackControls';
+import { GuideView } from './components/GuideView';
 import JournalView from './components/Journal/JournalView';
 import { ReflectionPrompt } from './components/Journal/ReflectionPrompt';
 import { SessionRunner } from './components/SessionRunner';
@@ -82,6 +83,8 @@ const AppInner: React.FC = () => {
             <JournalView />
           </StageView>
         );
+      case 'guide':
+        return <GuideView />;
       case 'metronome':
       default:
         return (
