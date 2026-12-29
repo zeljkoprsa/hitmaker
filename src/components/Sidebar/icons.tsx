@@ -79,6 +79,17 @@ export const PlusIcon: React.FC<IconProps> = ({ size = 16 }) => (
   </svg>
 );
 
+export const BookmarkIcon: React.FC<IconProps> = ({ size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path
+      d="M4.5 2.5h7v11L8 10.75 4.5 13.5v-11z"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 export const PlayIcon: React.FC<IconProps> = ({ size = 16 }) => (
   <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
     <path

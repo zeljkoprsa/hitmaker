@@ -16,44 +16,13 @@ import {
   WARM_UP_NAME,
 } from '../../features/Sessions/tempoTrainer';
 import { usePersistentState } from '../../hooks/usePersistentState';
+import { Card, cell, List, Meta, Name, NewButton, SideCell, View } from '../libraryStyles';
 import { PlayIcon, PlusIcon } from '../Sidebar/icons';
 
 import { RampChart } from './RampChart';
 import { RampEditor } from './RampEditor';
 
 /** Tempo Trainer: the warm-up and the user's saved ramps, each one tap to run. */
-
-/* The list and the editor take each other's place */
-const View = styled.div`
-  animation: rise-in 220ms var(--transition-timing-settle);
-`;
-
-const List = styled.ul`
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-`;
-
-const Card = styled.li`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px;
-  gap: var(--spacing-xs);
-  min-height: 92px;
-`;
-
-const cell = `
-  border: none;
-  border-radius: var(--radius-xs);
-  background: rgba(255, 255, 255, 0.06);
-  color: inherit;
-  font-family: inherit;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease;
-`;
 
 const Details = styled.div`
   ${cell}
@@ -69,50 +38,9 @@ const EditableDetails = styled(Details.withComponent('button'))`
   cursor: pointer;
 `;
 
-const Name = styled.span`
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: ${({ theme }) => theme.typography.fontSizes.md};
-  font-weight: ${({ theme }) => theme.typography.fontWeights.semibold};
-`;
-
-const Meta = styled.span`
-  display: block;
-  margin-top: 4px;
-  font-size: ${({ theme }) => theme.typography.fontSizes.xs};
-  color: rgba(255, 255, 255, 0.6);
-`;
-
 const ChartBox = styled.span`
   display: block;
   height: 48px;
-`;
-
-const PlayCell = styled.button`
-  ${cell}
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-
-  &:active {
-    color: ${({ theme }) => theme.colors.metronome.accent};
-  }
-`;
-
-const NewButton = styled.button`
-  ${cell}
-  width: 100%;
-  min-height: 56px;
-  margin-top: var(--spacing-xs);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: ${({ theme }) => theme.typography.fontSizes.md};
-  cursor: pointer;
 `;
 
 /** The last new ramp, kept so the fields start where they were left. Stored
@@ -163,9 +91,9 @@ const RampCard: React.FC<{
       ) : (
         <Details>{content}</Details>
       )}
-      <PlayCell onClick={onPlay} aria-label={`Start ${name}`}>
+      <SideCell onClick={onPlay} aria-label={`Start ${name}`}>
         <PlayIcon size={22} />
-      </PlayCell>
+      </SideCell>
     </Card>
   );
 };

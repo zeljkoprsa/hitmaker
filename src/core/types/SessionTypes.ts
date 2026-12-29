@@ -1,4 +1,4 @@
-import { SubdivisionType, TimeSignature } from './MetronomeTypes';
+import { AccentLevel, SubdivisionType, TimeSignature } from './MetronomeTypes';
 
 /** Guided-run block kinds. Untyped blocks are classic exercise blocks
  *  (Workouts, My Sessions): tempo runs, timer shows overtime, user advances
@@ -48,6 +48,17 @@ export interface TempoRamp {
   subdivision: SubdivisionType;
 }
 
+/** Everything that makes up a click, saved to come back to. Volume and mute are
+ *  left out: they belong to the room, not to the music. */
+export interface MetronomeSetup {
+  tempo: number;
+  timeSignature: TimeSignature;
+  subdivision: SubdivisionType;
+  accents: AccentLevel[];
+  polyrhythm: number;
+  soundId: string;
+}
+
 /** A named, coherent group of blocks within a lesson — the unit a human
  *  thinks in, and the pickable unit for the Session composer. Structural
  *  blocks (rests between sections, the closing Mission) belong to no
@@ -77,6 +88,9 @@ export interface PracticeSession {
   /** Tempo Trainer only: the settings the blocks were made from. A saved
    *  session with a ramp is one of the user's saved ramps. */
   ramp?: TempoRamp;
+  /** Saved setups only, which have no blocks. They are kept with the sessions
+   *  so that they sync in the same document and a session can later use them. */
+  setup?: MetronomeSetup;
   /** Set when the user deletes the session. The record stays, without blocks,
    *  so another device that still holds the session can't bring it back. */
   deletedAt?: string;

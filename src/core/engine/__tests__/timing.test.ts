@@ -233,6 +233,33 @@ describe('timing', () => {
     );
   });
 
+  it('starts a saved setup on the next beat, exactly in time', async () => {
+    const beats: number[] = [];
+    await start(60);
+    metronome.onBeatHeard(event => beats.push(event.beatNumber));
+    await play(2.5); // beats 1 to 3 have sounded, at 0 to 2
+    // The same calls, in the same order, as opening a setup makes
+    metronome.setTempo(120);
+    metronome.setTimeSignature({ beats: 7, noteValue: 8 });
+    metronome.setAccents([1, 0, 0, 1, 0, 1, 0]);
+    metronome.setSubdivision('eighth');
+    metronome.setPolyrhythm(2);
+    await play(6);
+
+    const main = heard()
+      .filter(click => !click.second)
+      .map(click => click.time - 0.06);
+    main.slice(0, 3).forEach((time, i) => expect(time).toBeCloseTo(i, 6));
+    main.slice(3).forEach((time, i) => expect(time).toBeCloseTo(3 + i / 4, 6));
+    const second = heard()
+      .filter(click => click.second)
+      .map(click => click.time - 0.06);
+    second.forEach((time, i) => expect(time).toBeCloseTo(3 + i * 1.75, 6));
+    expect(second.length).toBeGreaterThanOrEqual(3);
+    // Shown from beat 3, the first one planned after the listener was added
+    expect(beats.slice(0, 9)).toEqual([3, 1, 2, 3, 4, 5, 6, 7, 1]);
+  });
+
   it('shows both pulses as they are heard, and goes quiet when turned off', async () => {
     const beats: number[] = [];
     const pulses: number[] = [];
