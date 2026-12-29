@@ -196,6 +196,12 @@ export class WebAudioSource extends BaseOutputSource {
       this.audioContext.resume().catch(e => logger.warn('Could not resume audio context:', e));
     }
 
+    // No second sound here, so the accented click marks a second pulse
+    if (event.polyrhythmBeat) {
+      this.playClick(event.timestamp, true);
+      return;
+    }
+
     // Handle AccentLevel Logic
     if (event.accentLevel === AccentLevel.Mute) {
       return;

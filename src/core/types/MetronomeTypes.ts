@@ -42,6 +42,8 @@ export interface MetronomeConfig {
   accents?: AccentLevel[]; // Dynamic accent levels
   volume?: number;
   muted?: boolean;
+  /** Even pulses across the bar, played against the beats. 0 is off. */
+  polyrhythm?: number;
 }
 
 export interface MetronomeState extends Required<MetronomeConfig> {

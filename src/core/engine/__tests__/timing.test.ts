@@ -12,6 +12,10 @@ import { Metronome } from '../Metronome';
 interface Click {
   time: number;
   cancelled: boolean;
+  /** Belongs to the second pulse of a polyrhythm */
+  second: boolean;
+  /** When a later click cuts it off */
+  cutAt: number;
 }
 
 let clicks: Click[] = [];
@@ -61,12 +65,16 @@ class FakeAudioContext {
     return Promise.resolve({ duration: 0.17 });
   }
   createBufferSource() {
-    const click: Click = { time: -1, cancelled: false };
+    const click: Click = { time: -1, cancelled: false, second: false, cutAt: Infinity };
     return {
       buffer: null,
       onended: null,
-      connect: vi.fn(),
-      stop: vi.fn(),
+      connect: (node: { gain: { value: number } }) => {
+        click.second = node.gain.value === 0.6;
+      },
+      stop: (time = 0) => {
+        click.cutAt = time;
+      },
       start: (time: number) => {
         click.time = time;
         clicks.push(click);
@@ -177,6 +185,69 @@ describe('timing', () => {
       return Math.max(max, Math.abs(time - expected));
     }, 0);
     expect(worst).toBeLessThan(0.000001);
+  });
+
+  it.each([
+    [3, 4],
+    [4, 3],
+    [5, 4],
+    [2, 1],
+    [7, 11],
+    [16, 24],
+  ])('plays %s against %s exactly for ten minutes', async (pulses, beats) => {
+    const beat = 60 / 137;
+    await start(137);
+    await metronome.stop();
+    clicks = [];
+    metronome.setTimeSignature({ beats, noteValue: 4 });
+    metronome.setPolyrhythm(pulses);
+    await metronome.start();
+    const first = now() + 0.06;
+    await play(600);
+
+    const second = heard().filter(click => click.second);
+    const main = heard().filter(click => !click.second);
+    expect(main).toHaveLength(Math.floor((600 - 0.06) / beat) + 1);
+    const worst = (list: Click[], spacing: number) =>
+      list.reduce((max, { time }, i) => Math.max(max, Math.abs(time - first - i * spacing)), 0);
+    expect(worst(main, beat)).toBeLessThan(0.000001);
+    expect(worst(second, (beat * beats) / pulses)).toBeLessThan(0.000001);
+    expect(second.length).toBeGreaterThan((main.length * pulses) / beats - 1);
+    // On beat 1 both sound: neither silences the other
+    main.forEach(click => expect(click.cutAt).toBeGreaterThan(click.time));
+    second.forEach(click => expect(click.cutAt).toBeGreaterThan(click.time));
+  });
+
+  it('keeps a polyrhythm together when the tempo changes mid-bar', async () => {
+    await start(60);
+    metronome.setPolyrhythm(3); // from the next beat
+    await play(5.5); // beats 1 to 4 and 1 to 2 have sounded, at 0 to 5
+    metronome.setTempo(120); // from beat 3, at 6
+    await play(3);
+    const second = heard()
+      .filter(click => click.second)
+      .map(click => click.time - 0.06);
+    // One bar at 60, then a pulse on beats 1 and 2.33, one on 3.67, and the next bar
+    [0, 4 / 3, 8 / 3, 4, 4 + 4 / 3, 6 + 2 / 3 / 2, 7].forEach((time, i) =>
+      expect(second[i]).toBeCloseTo(time, 6)
+    );
+  });
+
+  it('shows both pulses as they are heard, and goes quiet when turned off', async () => {
+    const beats: number[] = [];
+    const pulses: number[] = [];
+    await start(120);
+    metronome.onBeatHeard(event => beats.push(event.beatNumber));
+    metronome.onPolyrhythmHeard(event => pulses.push(event.polyrhythmBeat ?? 0));
+    metronome.setPolyrhythm(3);
+    await play(3.9); // two bars
+    expect(beats).toEqual([1, 2, 3, 4, 1, 2, 3, 4]);
+    expect(pulses).toEqual([1, 2, 3, 1, 2, 3]);
+    metronome.setPolyrhythm(0);
+    await play(0.2);
+    clicks = clicks.filter(click => click.time > now());
+    await play(4);
+    expect(heard().some(click => click.second)).toBe(false);
   });
 
   it('changes pattern on the next beat, without a gap or a doubled click', async () => {

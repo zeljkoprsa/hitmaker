@@ -2,11 +2,20 @@
 import { MetronomeConfig, AccentLevel, TimeSignature } from '../core/types/MetronomeTypes';
 import { formatNotes, parseNotes } from '../core/utils/notePattern';
 
+export const MAX_POLYRHYTHM = 16;
+
+/** Reads a stored polyrhythm. Anything that can't be played counts as off. */
+export const toPolyrhythm = (value: unknown): number =>
+  Number.isInteger(value) && (value as number) >= 2 && (value as number) <= MAX_POLYRHYTHM
+    ? (value as number)
+    : 0;
+
 export interface UserPreferences {
   id?: string;
   user_id?: string;
   tempo: number;
-  time_signature: TimeSignature;
+  /** JSON column, so the polyrhythm goes along without a new column */
+  time_signature: TimeSignature & { polyrhythm?: number };
   subdivision: string;
   accents: number[]; // stored as JSONB array of numbers/AccentLevel
   volume: number;
@@ -49,7 +58,7 @@ export const configToPreferences = (
   return {
     ...existingPrefs,
     tempo: config.tempo,
-    time_signature: config.timeSignature,
+    time_signature: { ...config.timeSignature, polyrhythm: config.polyrhythm ?? 0 },
     subdivision: config.subdivision || 'quarter',
     accents: config.accents || [],
     volume: config.volume ?? 1.0,
@@ -62,9 +71,11 @@ export const configToPreferences = (
  * Converts UserPreferences to internal MetronomeConfig
  */
 export const preferencesToConfig = (prefs: UserPreferences): MetronomeConfig => {
+  const { beats, noteValue, polyrhythm } = prefs.time_signature;
   return {
     tempo: prefs.tempo,
-    timeSignature: prefs.time_signature,
+    timeSignature: { beats, noteValue },
+    polyrhythm: toPolyrhythm(polyrhythm),
     subdivision: formatNotes(parseNotes(prefs.subdivision)),
     accents: prefs.accents as AccentLevel[],
     volume: prefs.volume,

@@ -2,7 +2,7 @@ import { logger } from '../../utils/logger';
 import { OutputSourceConfig } from '../interfaces/IOutputSource';
 import { ITickEvent } from '../interfaces/ITickEvent';
 import { MetronomeConfig, AccentLevel } from '../types/MetronomeTypes';
-import { getSoundById } from '../types/SoundTypes';
+import { getSecondPulseSample, getSoundById } from '../types/SoundTypes';
 
 import { BaseOutputSource } from './BaseOutputSource';
 import { ScheduledVoices } from './ScheduledVoices';
@@ -17,6 +17,9 @@ interface SampleAudioConfig {
   soundId?: string;
 }
 
+/** Brings the second pulse level with the main click */
+const SECOND_PULSE_GAIN = 0.6;
+
 /**
  * Audio output source implementation for playing pre-recorded samples.
  * Handles loading, caching, and playing audio samples with precise timing.
@@ -25,6 +28,10 @@ export class SampleAudioSource extends BaseOutputSource {
   private audioContext: AudioContext | null = null;
   private gainNode: GainNode | null = null;
   private voices = new ScheduledVoices();
+  /** The second pulse of a polyrhythm. Kept apart, as each new click cuts off
+   *  the one before it in the same voice, and both pulses start on beat 1. */
+  private secondVoices = new ScheduledVoices();
+  private secondGain: GainNode | null = null;
   private sampleBuffers: Map<string, AudioBuffer> = new Map();
   private currentSoundId: string = 'metronome-quartz';
   private isLoading: boolean = false;
@@ -109,6 +116,9 @@ export class SampleAudioSource extends BaseOutputSource {
 
       this.currentSoundId = soundId;
       this.audioConfig.soundId = soundId;
+      this.loadSecondPulse(soundId).catch(error =>
+        logger.warn('Could not load the second pulse:', error)
+      );
       logger.info(`Successfully set sound to ${soundId}`);
     } catch (error) {
       logger.error('Error setting sound:', error);
@@ -116,6 +126,12 @@ export class SampleAudioSource extends BaseOutputSource {
     } finally {
       this.isLoading = false;
     }
+  }
+
+  /** Not waited for, so it can never hold up or break the main click. */
+  private async loadSecondPulse(soundId: string): Promise<void> {
+    const url = getSecondPulseSample(soundId);
+    if (!this.sampleBuffers.has(url)) this.sampleBuffers.set(url, await this.loadSample(url));
   }
 
   /**
@@ -207,6 +223,7 @@ export class SampleAudioSource extends BaseOutputSource {
     this.gainNode?.disconnect?.();
     this.audioContext = null;
     this.gainNode = null;
+    this.secondGain = null;
     this.sampleBuffers.clear();
   }
 
@@ -218,14 +235,22 @@ export class SampleAudioSource extends BaseOutputSource {
     this.audioContext = context;
     this.gainNode = context.createGain();
     this.gainNode.connect(context.destination);
+    this.secondGain = context.createGain();
+    this.secondGain.gain.value = SECOND_PULSE_GAIN;
+    this.secondGain.connect(this.gainNode);
     this.voices.clear();
+    this.secondVoices.clear();
     this.lastSource = null;
     this.setVolume(this.audioConfig.volume ?? 1.0);
     this.setMuted(this.audioConfig.muted || false);
   }
 
   cancelPending(from?: number): void {
-    if (this.audioContext) this.voices.cancelAfter(from ?? this.audioContext.currentTime);
+    if (this.audioContext) {
+      const time = from ?? this.audioContext.currentTime;
+      this.voices.cancelAfter(time);
+      this.secondVoices.cancelAfter(time);
+    }
     this.lastSource = this.voices.latest();
   }
 
@@ -243,6 +268,11 @@ export class SampleAudioSource extends BaseOutputSource {
       this.audioContext.resume().catch(e => logger.warn('Could not resume audio context:', e));
     }
 
+    if (event.polyrhythmBeat) {
+      this.playSecondPulse(event.timestamp);
+      return;
+    }
+
     // Handle AccentLevel Logic
     if (event.accentLevel === AccentLevel.Mute) {
       // logger.debug(`Skipping muted beat`);
@@ -257,6 +287,22 @@ export class SampleAudioSource extends BaseOutputSource {
 
     // Play the click
     this.playClick(event.timestamp, isAccented);
+  }
+
+  private playSecondPulse(time: number): void {
+    const highSample = getSoundById(this.currentSoundId)?.highSample ?? '';
+    const buffer =
+      this.sampleBuffers.get(getSecondPulseSample(this.currentSoundId)) ??
+      this.sampleBuffers.get(highSample);
+    if (!this.audioContext || !this.secondGain || !buffer) return;
+
+    const source = this.audioContext.createBufferSource();
+    source.buffer = buffer;
+    source.connect(this.secondGain);
+    const startTime = Math.max(this.audioContext.currentTime, time);
+    source.start(startTime);
+    this.secondVoices.add(source, startTime);
+    source.onended = () => this.secondVoices.remove(source);
   }
 
   /**
