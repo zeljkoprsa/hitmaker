@@ -21,12 +21,14 @@ import { SessionProvider, useSession } from './context/SessionContext';
 import { TimerProvider } from './context/TimerContext';
 import { ToastProvider } from './context/ToastContext';
 import { useAppUpdate } from './hooks/useAppUpdate';
+import { usePlayingAnalytics } from './hooks/usePlayingAnalytics';
 import PrivacyPage from './pages/PrivacyPage';
 import TermsPage from './pages/TermsPage';
 import './App.css';
 import { theme } from './styles/theme';
 import './styles/fonts.css';
 import './styles/variables.css';
+import { track } from './utils/analytics';
 import { initViewportHeight } from './utils/viewportHeight';
 
 // Catalog, Sessions and Inbox are shelved (see vite.config.mts)
@@ -52,6 +54,7 @@ const AppInner: React.FC = () => {
     sessionPhase === 'paused' ||
     (sessionPhase === 'idle' && pendingReflection !== null);
   const { updateAvailable, applyUpdate, pullProgress } = useAppUpdate();
+  usePlayingAnalytics();
 
   useEffect(() => {
     document.body.style.overscrollBehaviorY = 'contain';
@@ -170,7 +173,10 @@ const AppInner: React.FC = () => {
 
       <AppNav
         activeView={activeView}
-        onSetView={setActiveView}
+        onSetView={view => {
+          track('opened view', { view });
+          setActiveView(view);
+        }}
         onOpenAccount={() => {
           setAuthView('signin');
           setAccountOpen(true);

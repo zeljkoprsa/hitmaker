@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 
 import { useMetronome } from '../features/Metronome/context/MetronomeProvider';
 import { usePersistentState } from '../hooks/usePersistentState';
+import { track } from '../utils/analytics';
 
 import { useSession } from './SessionContext';
 import { useToast } from './ToastContext';
@@ -57,6 +58,7 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (isDone || Date.now() < end) return;
       isDone = true;
       togglePlay();
+      track('finished timer', { minutes });
       showToast(`${minutes} min done`, 'success');
     }, CHECK_INTERVAL);
 

@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 
 import { SavedSetup, useSession } from '../../context/SessionContext';
 import { MetronomeSetup } from '../../core/types/SessionTypes';
+import { setupProperties, track } from '../../utils/analytics';
 
 import { useMetronome } from './context/MetronomeProvider';
 
@@ -35,6 +36,7 @@ export const useSetups = () => {
   /** Sets the metronome to a setup. One that is playing carries on with it. */
   const open = useCallback(
     ({ setup }: SavedSetup) => {
+      track('opened setup', setupProperties(setup));
       setTempo(setup.tempo);
       setTimeSignature(setup.timeSignature);
       // After the meter, which brings its own accents
@@ -46,7 +48,10 @@ export const useSetups = () => {
     [setTempo, setTimeSignature, setAccents, setSubdivision, setPolyrhythm, setSound, soundId]
   );
 
-  const add = (name: string) => createSession({ name, blocks: [], setup: current });
+  const add = (name: string) => {
+    track('saved setup', setupProperties(current));
+    createSession({ name, blocks: [], setup: current });
+  };
   const update = (id: string, name: string, setup: MetronomeSetup) =>
     updateSession(id, { name, blocks: [], setup });
 
