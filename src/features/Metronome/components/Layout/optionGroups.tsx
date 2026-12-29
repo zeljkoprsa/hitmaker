@@ -3,6 +3,7 @@ import React from 'react';
 
 import { BoltIcon } from '../../../../components/Sidebar/icons';
 import { RampLibrary } from '../../../../components/TempoTrainer/RampLibrary';
+import { useTimeLeft, useTimer } from '../../../../context/TimerContext';
 import { getSoundById, SOUNDS } from '../../../../core/types/SoundTypes';
 import { getPresetsForTimeSignature } from '../../../../core/utils/timeSignatureUtils';
 import { useMetronome } from '../../context/MetronomeProvider';
@@ -10,6 +11,7 @@ import { MeterStepper } from '../Controls/MeterStepper';
 import { NoteGlyph } from '../Controls/NoteGlyph';
 import { NotePicker } from '../Controls/NotePicker';
 import { Tile, Tiles } from '../Controls/tiles';
+import { TimerPicker } from '../Controls/TimerPicker';
 
 import { findActivePreset, timeSignatureOptions } from './rhythmOptions';
 
@@ -60,6 +62,10 @@ const Value = styled.span`
 const RhythmValue = styled(Value)`
   display: flex;
   align-items: center;
+  font-family: ${({ theme }) => theme.typography.fontFamily.mono};
+`;
+
+const TimeLeft = styled(Value)`
   font-family: ${({ theme }) => theme.typography.fontFamily.mono};
 `;
 
@@ -172,11 +178,24 @@ const SoundOptions: React.FC = () => {
   );
 };
 
+const PracticeSummary: React.FC = () => {
+  const { minutes } = useTimer();
+  const timeLeft = useTimeLeft();
+  if (minutes === 0) return <BoltIcon size={20} />;
+  return <TimeLeft key={minutes}>{timeLeft}</TimeLeft>;
+};
+
 const PracticeOptions: React.FC<{ onClose: () => void }> = ({ onClose }) => (
-  <Section>
-    <SectionLabel>Tempo Trainer</SectionLabel>
-    <RampLibrary onStart={onClose} />
-  </Section>
+  <>
+    <Section>
+      <SectionLabel>Timer</SectionLabel>
+      <TimerPicker />
+    </Section>
+    <Section>
+      <SectionLabel>Tempo Trainer</SectionLabel>
+      <RampLibrary onStart={onClose} />
+    </Section>
+  </>
 );
 
 export interface OptionGroup {
@@ -193,7 +212,7 @@ export const OPTION_GROUPS: OptionGroup[] = [
   {
     id: 'practice',
     title: 'Practice',
-    Summary: () => <BoltIcon size={20} />,
+    Summary: PracticeSummary,
     Options: PracticeOptions,
   },
 ];
