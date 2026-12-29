@@ -100,6 +100,13 @@ const Brand = styled.div`
     transition: opacity 160ms ease;
   }
 
+  /* iOS blurs what is just below the status bar of a home-screen app */
+  @media (orientation: portrait) {
+    .is-home-screen-app & {
+      padding-top: 32px;
+    }
+  }
+
   /* A practice run on a small phone leaves the beats too little height */
   @container (max-height: 110px) {
     img {

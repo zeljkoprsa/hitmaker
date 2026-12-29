@@ -57,7 +57,7 @@ const Sheet = styled.div<{ isClosing: boolean }>`
   box-sizing: border-box;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: 0 16px calc(24px + var(--safe-area-bottom));
   background: var(--color-neutral-900);
   border-radius: var(--radius-xs) var(--radius-xs) 0 0;
   box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.5);

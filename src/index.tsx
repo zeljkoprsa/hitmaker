@@ -6,6 +6,10 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import * as serviceWorkerRegistration from './serviceWorkerRegistration';
 import { startAnalytics } from './utils/analytics';
+import { watchHomeScreenViewport } from './utils/homeScreenViewport';
+
+// Before the first paint, so the layout doesn't jump
+watchHomeScreenViewport();
 
 const container = document.getElementById('root');
 const root = createRoot(container!);

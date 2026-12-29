@@ -27,7 +27,7 @@ export const RunnerBar = styled.div`
 
   @media (min-width: 1024px) {
     left: var(--app-rail-width, 0px);
-    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0));
+    padding-bottom: calc(10px + var(--safe-area-bottom));
   }
 `;
 
@@ -178,7 +178,7 @@ export const PreviewOverlay = styled.div`
   align-items: center;
   justify-content: center;
   padding: 32px 28px;
-  padding-bottom: calc(32px + env(safe-area-inset-bottom, 0));
+  padding-bottom: calc(32px + var(--safe-area-bottom));
   text-align: center;
 `;
 

@@ -151,11 +151,13 @@ const BottomBar = styled.nav`
   right: 0;
   bottom: 0;
   z-index: ${({ theme }) => theme.zIndices.sticky + 1};
-  background: rgba(20, 20, 20, 0.98);
-  backdrop-filter: blur(12px);
+  /* Exactly the space the views leave for it */
+  height: var(--app-bottom-nav);
+  box-sizing: border-box;
+  background: var(--color-nav);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
-  padding-bottom: env(safe-area-inset-bottom, 0);
+  padding-bottom: var(--safe-area-bottom);
 
   @media (min-width: 1024px) {
     display: none;
@@ -170,13 +172,19 @@ const Tab = styled.button<{ isActive?: boolean }>`
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 8px 2px;
-  min-height: 52px;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 2px;
+  min-width: 0;
   color: ${({ isActive, theme }) =>
     isActive ? theme.colors.metronome.accent : 'rgba(255,255,255,0.55)'};
   transition: color 150ms ease;
   text-decoration: none;
+
+  /* As tall as the account picture, so that all labels line up */
+  > svg {
+    height: 26px;
+  }
 
   &:active {
     background: rgba(255, 255, 255, 0.04);

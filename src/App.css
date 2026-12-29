@@ -63,7 +63,7 @@ textarea {
 @media (max-width: 1023px) {
   :root {
     /* Bottom tab bar height, incl. the home-indicator safe area */
-    --app-bottom-nav: calc(56px + env(safe-area-inset-bottom, 0));
+    --app-bottom-nav: calc(56px + var(--safe-area-bottom));
   }
 }
 
@@ -145,6 +145,18 @@ textarea {
   .metronome-view {
     padding-bottom: 16px;
   }
+}
+
+/* iOS can leave a strip below the page that only takes a colour (see
+   homeScreenViewport.ts). It holds the home indicator, so the page itself has
+   no need to stay clear of it, and it continues whatever is just above it. */
+html.is-page-short {
+  --safe-area-bottom: 0px;
+  background-color: var(--color-nav);
+}
+
+html.is-page-short:has(#root[inert]) {
+  background-color: var(--color-neutral-900);
 }
 
 /* The run bar covers the bottom of the view */
