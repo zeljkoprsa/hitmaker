@@ -255,3 +255,39 @@ export const CountdownLabel = styled.p`
   letter-spacing: 0.1em;
   text-transform: uppercase;
 `;
+
+// --- Buttons for the short messages that take the run bar's place ---
+
+export const BarButton = styled.button`
+  min-width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: rgba(255, 255, 255, 0.6);
+  font-family: inherit;
+  font-size: ${({ theme }) => theme.typography.fontSizes.sm};
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &:hover,
+  &:active {
+    color: ${({ theme }) => theme.colors.metronome.primary};
+  }
+`;
+
+export const BarMainButton = styled(BarButton)`
+  padding: 0 16px;
+  color: ${({ theme }) => theme.colors.metronome.accent};
+  background: rgba(246, 65, 5, 0.15);
+  animation: fade-in 140ms ease-out;
+
+  &:hover,
+  &:active {
+    color: ${({ theme }) => theme.colors.metronome.accent};
+  }
+`;
