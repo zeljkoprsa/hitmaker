@@ -1,3 +1,4 @@
+import { keyframes } from '@emotion/react';
 import styled from '@emotion/styled';
 
 import { flex } from '../../../../shared/styles/mixins';
@@ -15,8 +16,14 @@ export const BeatVisualizerContainer = styled.div`
   box-sizing: border-box;
 `;
 
+/* A beat added by a new meter makes its own room */
+const makeRoom = keyframes`
+  from { flex-grow: 0.001; }
+`;
+
 export const Beat = styled.div<{ active: boolean; accentLevel?: number }>`
   flex: 1;
+  animation: ${makeRoom} 240ms var(--transition-timing-settle);
   cursor: pointer;
   display: flex;
   align-items: flex-end;

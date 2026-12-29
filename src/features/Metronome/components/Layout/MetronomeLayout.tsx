@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useHoldRepeat } from '../../../../hooks/useHoldRepeat';
 import { useTapTempo } from '../../../../hooks/useTapTempo';
 import { useMetronome } from '../../context/MetronomeProvider';
+import { PlayPauseIcon } from '../Controls/PlayPauseIcon';
 import { TempoDial } from '../Controls/TempoDial';
 import {
   clampTempo,
@@ -85,6 +86,9 @@ const CellButton = styled(Cell.withComponent('button'))`
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 
   @media (hover: hover) {
     &:hover:not(:disabled) {
@@ -153,10 +157,11 @@ const PlayButton = styled(CellButton)`
   width: 100%;
   height: 100%;
   border-radius: 50%;
+  transition: transform 160ms var(--transition-timing-settle);
 
-  img {
-    width: 100%;
-    height: 100%;
+  &:active {
+    transform: scale(0.95);
+    transition-duration: 60ms;
   }
 `;
 
@@ -173,6 +178,10 @@ const TapPill = styled.span<{ isActive: boolean }>`
   font-size: ${({ theme }) => theme.typography.fontSizes.md};
   letter-spacing: 0.2em;
   text-indent: 0.2em;
+  /* Lights up on the tap itself, then fades */
+  transition: ${({ isActive }) =>
+    isActive ? 'none' : 'color 260ms ease, transform 200ms var(--transition-timing-settle)'};
+  transform: ${({ isActive }) => (isActive ? 'scale(0.96)' : 'none')};
 `;
 
 export const MetronomeLayout: React.FC<{ currentBeat: number }> = ({ currentBeat }) => {
@@ -226,11 +235,7 @@ export const MetronomeLayout: React.FC<{ currentBeat: number }> = ({ currentBeat
         <DialCell>
           <TempoDial tempo={tempo} setTempo={setTempo}>
             <PlayButton onClick={togglePlay} aria-label={isPlaying ? 'Stop' : 'Start'}>
-              <img
-                src={`/assets/images/${isPlaying ? 'pause' : 'play'}-button_metronome.svg`}
-                alt=""
-                draggable={false}
-              />
+              <PlayPauseIcon isPlaying={isPlaying} />
             </PlayButton>
           </TempoDial>
         </DialCell>
@@ -245,8 +250,8 @@ export const MetronomeLayout: React.FC<{ currentBeat: number }> = ({ currentBeat
       </Row>
 
       {openGroup && (
-        <OptionPanel title={openGroup.title} onClose={closeGroup}>
-          <openGroup.Options onClose={closeGroup} />
+        <OptionPanel key={openGroup.id} title={openGroup.title} onClose={closeGroup}>
+          {close => <openGroup.Options onClose={close} />}
         </OptionPanel>
       )}
     </Layout>

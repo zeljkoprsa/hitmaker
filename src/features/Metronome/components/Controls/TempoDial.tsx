@@ -41,6 +41,11 @@ const Ring = styled.div`
     cursor: grabbing;
   }
 
+  /* Held */
+  &:active circle:first-of-type {
+    fill: ${({ theme }) => theme.colors.metronome.buttonBackground};
+  }
+
   &:focus-visible {
     outline: 2px solid ${({ theme }) => theme.colors.metronome.accent};
   }
@@ -55,6 +60,7 @@ const Ring = styled.div`
 
 const Face = styled.circle`
   fill: ${({ theme }) => theme.colors.metronome.midBackground};
+  transition: fill 200ms ease;
 `;
 
 const Hub = styled.circle`

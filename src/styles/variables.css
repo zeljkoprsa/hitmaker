@@ -76,6 +76,8 @@
   --transition-duration-normal: 300ms;
   --transition-duration-slow: 500ms;
   --transition-timing-ease: ease;
+  /* Quick to start, soft to land: for things that move or appear */
+  --transition-timing-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
   --transition-timing-linear: linear;
   --transition-timing-ease-in: ease-in;
   --transition-timing-ease-out: ease-out;

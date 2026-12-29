@@ -19,6 +19,7 @@ const Bar = styled.div`
   min-width: 0;
   background: rgba(255, 255, 255, 0.18);
   border-radius: 1px 1px 0 0;
+  transition: height 220ms var(--transition-timing-settle);
 
   &:last-of-type {
     background: ${({ theme }) => theme.colors.metronome.accent};

@@ -14,6 +14,30 @@
     'Geist Mono', ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
 }
 
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Near zero rather than none, so anything waiting for an animation still ends */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 body {
   margin: 0;
   padding: 0;
@@ -79,6 +103,11 @@ textarea {
   flex-direction: column;
 }
 
+/* Opacity only: a transform would move the fixed bars inside a view */
+.stage__view > * {
+  animation: fade-in 180ms ease-out;
+}
+
 /* Metronome view: slim brand header on top, metronome centered below */
 .metronome-view {
   display: flex;
@@ -102,6 +131,7 @@ textarea {
   height: calc(var(--view-height) - var(--app-bottom-nav) - env(safe-area-inset-top, 0px));
   box-sizing: border-box;
   padding-bottom: 8px;
+  transition: padding-bottom 260ms var(--transition-timing-settle);
 }
 
 @supports (height: 100dvh) {
@@ -117,11 +147,21 @@ textarea {
 
 @media (max-width: 540px) {
   .metronome-view > header {
+    box-sizing: border-box;
+    height: 44px;
     padding: 10px 16px;
+    overflow: hidden;
+    transition:
+      height 260ms var(--transition-timing-settle),
+      padding 260ms var(--transition-timing-settle),
+      opacity 160ms ease;
   }
 
   .metronome-view--run > header {
-    display: none;
+    height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    opacity: 0;
   }
 }
 

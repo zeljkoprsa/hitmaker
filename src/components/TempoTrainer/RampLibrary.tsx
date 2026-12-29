@@ -23,6 +23,11 @@ import { RampEditor } from './RampEditor';
 
 /** Tempo Trainer: the warm-up and the user's saved ramps, each one tap to run. */
 
+/* The list and the editor take each other's place */
+const View = styled.div`
+  animation: rise-in 220ms var(--transition-timing-settle);
+`;
+
 const List = styled.ul`
   list-style: none;
   margin: 0;
@@ -45,6 +50,9 @@ const cell = `
   background: rgba(255, 255, 255, 0.06);
   color: inherit;
   font-family: inherit;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
 `;
 
 const Details = styled.div`
@@ -189,44 +197,48 @@ export const RampLibrary: React.FC<{ onStart: () => void }> = ({ onStart }) => {
     const { minutesPerBlock, ...rest } = draft;
     const ramp: TempoRamp = { ...rest, minutesPerStep: minutesPerBlock };
     return (
-      <RampEditor
-        initialName=""
-        ramp={ramp}
-        onChange={({ minutesPerStep, ...change }) =>
-          setDraft({ ...change, minutesPerBlock: minutesPerStep })
-        }
-        onStart={name => run(generateTrainerSession(name, ramp))}
-        onSave={name => {
-          createSession(toSaved(name, ramp));
-          showList();
-        }}
-        onBack={showList}
-      />
+      <View key="new">
+        <RampEditor
+          initialName=""
+          ramp={ramp}
+          onChange={({ minutesPerStep, ...change }) =>
+            setDraft({ ...change, minutesPerBlock: minutesPerStep })
+          }
+          onStart={name => run(generateTrainerSession(name, ramp))}
+          onSave={name => {
+            createSession(toSaved(name, ramp));
+            showList();
+          }}
+          onBack={showList}
+        />
+      </View>
     );
   }
 
   if (view !== 'list') {
     return (
-      <RampEditor
-        initialName={view.name}
-        ramp={view.ramp}
-        onChange={ramp => setView({ ...view, ramp })}
-        onStart={name => run(generateTrainerSession(name, view.ramp, view.id))}
-        onSave={name => {
-          updateSession(view.id, toSaved(name, view.ramp));
-          showList();
-        }}
-        onBack={showList}
-        onDelete={() => {
-          deleteSession(view.id);
-          showList();
-        }}
-      />
+      <View key={view.id}>
+        <RampEditor
+          initialName={view.name}
+          ramp={view.ramp}
+          onChange={ramp => setView({ ...view, ramp })}
+          onStart={name => run(generateTrainerSession(name, view.ramp, view.id))}
+          onSave={name => {
+            updateSession(view.id, toSaved(name, view.ramp));
+            showList();
+          }}
+          onBack={showList}
+          onDelete={() => {
+            deleteSession(view.id);
+            showList();
+          }}
+        />
+      </View>
     );
   }
 
   return (
-    <>
+    <View key="list">
       <List>
         <RampCard
           id={WARM_UP_ID}
@@ -249,6 +261,6 @@ export const RampLibrary: React.FC<{ onStart: () => void }> = ({ onStart }) => {
         <PlusIcon size={16} />
         New ramp
       </NewButton>
-    </>
+    </View>
   );
 };
