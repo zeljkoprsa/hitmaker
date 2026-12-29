@@ -4,11 +4,18 @@
   "framework": null,
   "headers": [
     {
+      "source": "/",
+      "headers": [
+        { "key": "Link", "value": "<https://hitmaker.tryuseless.com/>; rel=\"canonical\"" }
+      ]
+    },
+    {
       "source": "/static/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     }
   ],
   "rewrites": [
+    { "source": "/guide", "destination": "/guide.html" },
     { "source": "/((?!static/).*)", "destination": "/" }
   ]
 }

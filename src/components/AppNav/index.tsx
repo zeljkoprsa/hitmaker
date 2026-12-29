@@ -6,12 +6,14 @@ import { useAuth } from '../../context/AuthContext';
 import { useMetronome } from '../../features/Metronome/context/MetronomeProvider';
 import { BookIcon, CalendarIcon, InboxIcon, MetronomeIcon, NoteIcon } from '../Sidebar/icons';
 
-export type ViewType = 'metronome' | 'catalog' | 'sessions' | 'inbox' | 'journal';
+export type ViewType = 'metronome' | 'catalog' | 'sessions' | 'inbox' | 'journal' | 'guide';
 
 interface NavItem {
   view: ViewType;
   label: string;
   icon: React.FC<{ size?: number }>;
+  /** For a view that is also a page of its own, so it can be found and shared */
+  href?: string;
 }
 
 const LIBRARY_ITEMS: NavItem[] = [
@@ -24,6 +26,7 @@ const ITEMS: NavItem[] = [
   { view: 'metronome', label: 'Metronome', icon: MetronomeIcon },
   ...(__PRACTICE_LIBRARY__ ? LIBRARY_ITEMS : []),
   { view: 'journal', label: 'Journal', icon: CalendarIcon },
+  { view: 'guide', label: 'Guide', icon: BookIcon, href: '/guide' },
 ];
 
 interface AppNavProps {
@@ -80,6 +83,7 @@ const RailButton = styled.button<{ isActive?: boolean }>`
     background-color 150ms ease,
     color 150ms ease;
   flex-shrink: 0;
+  text-decoration: none;
 
   &::before {
     content: '';
@@ -164,6 +168,7 @@ const Tab = styled.button<{ isActive?: boolean }>`
   color: ${({ isActive, theme }) =>
     isActive ? theme.colors.metronome.accent : 'rgba(255,255,255,0.55)'};
   transition: color 150ms ease;
+  text-decoration: none;
 
   &:active {
     background: rgba(255, 255, 255, 0.04);
@@ -257,6 +262,14 @@ export const AppNav: React.FC<AppNavProps> = ({
     };
   }, []);
 
+  /** Opens the view in place, so a playing click carries on. With a modifier
+   *  key, a link still opens its page in a new tab. */
+  const openView = (view: ViewType) => (event: React.MouseEvent) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    onSetView(view);
+  };
+
   const syncColor = !online ? '#faad14' : isSaving ? '#f64105' : '#52c41a';
   const initial = user?.email ? user.email[0].toUpperCase() : '';
 
@@ -276,11 +289,13 @@ export const AppNav: React.FC<AppNavProps> = ({
   return (
     <>
       <Rail aria-label="Primary">
-        {ITEMS.map(({ view, label, icon: Icon }) => (
+        {ITEMS.map(({ view, label, icon: Icon, href }) => (
           <RailButton
             key={view}
+            as={href ? 'a' : 'button'}
+            {...(href && { href })}
             isActive={activeView === view && !accountActive}
-            onClick={() => onSetView(view)}
+            onClick={openView(view)}
             aria-label={label}
             data-tip={label}
           >
@@ -299,11 +314,13 @@ export const AppNav: React.FC<AppNavProps> = ({
       </Rail>
 
       <BottomBar aria-label="Primary">
-        {ITEMS.map(({ view, label, icon: Icon }) => (
+        {ITEMS.map(({ view, label, icon: Icon, href }) => (
           <Tab
             key={view}
+            as={href ? 'a' : 'button'}
+            {...(href && { href })}
             isActive={activeView === view && !accountActive}
-            onClick={() => onSetView(view)}
+            onClick={openView(view)}
             aria-label={label}
           >
             <Icon size={20} />

@@ -15,7 +15,57 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <!-- Prevent text size adjustment on orientation change -->
   <meta name="format-detection" content="telephone=no" />
-  <meta name="description" content="Hitmaker - Professional Metronome for Musicians" />
+  <meta
+    name="description"
+    content="Free online metronome from 30 to 500 BPM, with accents, triplets, odd meters, polyrhythms, a practice timer and a Tempo Trainer. No download, no account needed."
+  />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Hitmaker" />
+  <meta property="og:title" content="Hitmaker: free online metronome" />
+  <meta
+    property="og:description"
+    content="Accents, triplets, odd meters, polyrhythms, a practice timer and a Tempo Trainer. No download, no account needed."
+  />
+  <meta property="og:url" content="https://hitmaker.tryuseless.com/" />
+  <meta property="og:image" content="https://hitmaker.tryuseless.com/share.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="The Hitmaker metronome set to 120 BPM" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <!-- What Hitmaker is, for search engines and AI assistants. Keep it in step with guide.html -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "@id": "https://hitmaker.tryuseless.com/#app",
+      "name": "Hitmaker",
+      "url": "https://hitmaker.tryuseless.com/",
+      "description": "A free online metronome for drummers and other musicians.",
+      "image": "https://hitmaker.tryuseless.com/share.png",
+      "applicationCategory": "MusicApplication",
+      "operatingSystem": "Any",
+      "browserRequirements": "Requires JavaScript",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "featureList": [
+        "Tempo from 30 to 500 BPM",
+        "Tap tempo",
+        "Time signatures from 1 to 24 beats",
+        "Eighth notes, triplets and 16th notes with rests",
+        "Accented and silent beats",
+        "Polyrhythms of 2 to 16 pulses",
+        "Practice timer",
+        "Tempo Trainer that raises the tempo in steps",
+        "Saved setups"
+      ],
+      "softwareHelp": { "@type": "WebPage", "url": "https://hitmaker.tryuseless.com/guide" },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Useless",
+        "url": "https://tryuseless.com/",
+        "email": "hi@tryuseless.com"
+      }
+    }
+  </script>
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <!--
       manifest.json provides metadata used when your web app is installed on a
@@ -26,11 +76,19 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet" />
-  <title>Hitmaker</title>
+  <title>Hitmaker: free online metronome with tempo trainer</title>
 </head>
 
 <body>
-  <noscript>You need to enable JavaScript to run this app.</noscript>
+  <noscript>
+    <h1>Hitmaker: free online metronome</h1>
+    <p>
+      Hitmaker is a free metronome that runs in your browser. It plays any tempo from 30 to 500 BPM,
+      with accents, triplets, odd meters, polyrhythms, a practice timer and a Tempo Trainer that raises
+      the tempo while you play.
+    </p>
+    <p>The metronome needs JavaScript. <a href="/guide">Read how it works in the guide.</a></p>
+  </noscript>
   <div id="root"></div>
   <script type="module" src="/src/index.tsx"></script>
 </body>
