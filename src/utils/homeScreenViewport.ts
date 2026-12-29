@@ -4,6 +4,9 @@
  * strip left over at the bottom shows the page's colour and can't hold anything.
  * The home indicator sits in that strip, so keeping clear of it inside the page
  * as well would waste the same space twice.
+ *
+ * App.css asks iOS for the full height, which it gives a moment after opening.
+ * This covers the time until then, and any iOS version that doesn't.
  */
 
 interface Screen {

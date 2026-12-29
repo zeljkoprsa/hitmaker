@@ -147,15 +147,32 @@ textarea {
   }
 }
 
-/* iOS can leave a strip below the page that only takes a colour (see
-   homeScreenViewport.ts). It holds the home indicator, so the page itself has
-   no need to stay clear of it, and it continues whatever is just above it. */
+/* iOS opens a home-screen app one status bar short of the screen, and only
+   grows it to full height for a page that asks for more. Capped, so that a page
+   that already fills the screen doesn't scroll. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html {
+    min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px)));
+  }
+}
+
+/* Until it has grown, or if it doesn't, the strip below the page only takes a
+   colour (see homeScreenViewport.ts). It holds the home indicator, so the page
+   has no need to stay clear of it, and it continues whatever is just above. */
 html.is-page-short {
   --safe-area-bottom: 0px;
+}
+
+/* The strip takes the body's colour, not the html element's */
+html.is-page-short body {
   background-color: var(--color-nav);
 }
 
-html.is-page-short:has(#root[inert]) {
+html.is-page-short:has(#root[inert]) body {
+  background-color: var(--color-neutral-900);
+}
+
+html.is-page-short .app-shell {
   background-color: var(--color-neutral-900);
 }
 
