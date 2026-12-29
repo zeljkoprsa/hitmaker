@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 
 import { useAuth } from '../../context/AuthContext';
 import { XIcon } from '../Sidebar/icons';
+import PracticeSection from '../Sidebar/sections/PracticeSection';
 import PreferencesSection from '../Sidebar/sections/PreferencesSection';
 import ProfileSection from '../Sidebar/sections/ProfileSection';
 import SignInView, { AuthView } from '../Sidebar/SignInView';
@@ -163,9 +164,15 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({ open, onClose, initi
               <ProfileSection />
               <Divider />
               <PreferencesSection />
+              <Divider />
+              <PracticeSection />
             </>
           ) : (
-            <SignInView onClose={onClose} initialView={initialAuthView} />
+            <>
+              <SignInView onClose={onClose} initialView={initialAuthView} />
+              <Divider />
+              <PracticeSection />
+            </>
           )}
         </Content>
         {user && (
